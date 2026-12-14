@@ -86,6 +86,7 @@ model Paciente {
   prontuarios                 Prontuario[]
   cobrancas                   Cobranca[]
   vinculosClinicos            VinculoClinico[]
+  anexosClinicos              AnexoClinico[]
   contratosPlano ContratoPlano[]
   whatsappAutorizado String? @map("whatsapp_autorizado")
   autorizadoWhatsAppEm DateTime? @map("autorizado_whatsapp_em")
@@ -112,6 +113,8 @@ model Profissional {
   usuarioId     String? @unique @map("usuario_id")
   usuario       Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   vinculosClinicos VinculoClinico[]
+  acessosServicos AcessoClinicoServico[]
+  contratosCompartilhados ContratoProfissional[]
   comissoes Comissao[]
 
   @@map("profissionais")
@@ -124,11 +127,13 @@ model Servico {
   descricao      String?
   duracaoMinutos Int            @map("duracao_minutos")
   valorCentavos  Int            @map("valor_centavos")
+  custoDiretoCentavos Int? @map("custo_direto_centavos")
   capacidade     Int            @default(1)
   ativo          Boolean        @default(true)
   agendamentos   Agendamento[]
   profissionais ProfissionalServico[]
   modelosFormulario ModeloFormulario[]
+  acessosClinicos AcessoClinicoServico[]
   planos PlanoTratamento[]
 
   @@map("servicos")
@@ -176,6 +181,12 @@ model SerieAgendamento {
   @@map("series_agendamento")
 }
 
+enum LocalAtendimento {
+  CLINICA
+  PILATES
+  DOMICILIO
+}
+
 model Agendamento {
   id             String              @id @default(cuid())
   pacienteId     String              @map("paciente_id")
@@ -185,6 +196,7 @@ model Agendamento {
   fimEm          DateTime            @map("fim_em")
   situacao       SituacaoAgendamento @default(AGENDADO)
   salaId         String?             @map("sala_id")
+  localAtendimento LocalAtendimento? @map("local_atendimento")
   serieId        String?             @map("serie_id")
   sala           Sala?               @relation(fields: [salaId], references: [id], onDelete: Restrict)
   serie          SerieAgendamento?   @relation(fields: [serieId], references: [id], onDelete: Restrict)
@@ -284,6 +296,7 @@ enum TipoEntradaClinica {
   AVALIACAO
   EVOLUCAO
   ADENDO
+  PLANO_TERAPEUTICO
 }
 
 model VinculoClinico {
@@ -324,9 +337,14 @@ model EntradaProntuario {
   autorRegistro String? @map("autor_registro")
   finalizadaEm DateTime? @map("finalizada_em")
   criadaEm     DateTime   @default(now()) @map("criada_em")
+  dadosClinicos Json? @map("dados_clinicos")
+  registroOriginalId String? @map("registro_original_id")
+  registroOriginal EntradaProntuario? @relation("AdendosClinicos", fields: [registroOriginalId], references: [id], onDelete: Restrict)
+  adendos EntradaProntuario[] @relation("AdendosClinicos")
   prontuario   Prontuario @relation(fields: [prontuarioId], references: [id], onDelete: Restrict)
 
   @@index([prontuarioId, criadaEm])
+  @@index([registroOriginalId])
   @@map("entradas_prontuario")
 }
 
@@ -376,11 +394,21 @@ model Despesa {
   descricao     String
   valorCentavos Int      @map("valor_centavos")
   ocorridaEm    DateTime @map("ocorrida_em")
+  vencimentoEm DateTime? @db.Date @map("vencimento_em")
+  pagaEm DateTime? @db.Date @map("paga_em")
+  canceladaEm DateTime? @map("cancelada_em")
+  motivoCancelamento String? @map("motivo_cancelamento")
+  serieId String? @map("serie_id")
+  notaNumero String? @map("nota_numero")
+  notaEmitente String? @map("nota_emitente")
+  notaArquivo NotaDespesa?
   categoria String @default("Geral")
   chaveOperacao String? @unique @map("chave_operacao")
   estornadaEm DateTime? @map("estornada_em")
   motivoEstorno String? @map("motivo_estorno")
 
+  @@index([vencimentoEm])
+  @@unique([serieId,vencimentoEm],map:"despesas_serie_vencimento_key")
   @@map("despesas")
 }
 
@@ -457,6 +485,8 @@ model ContratoPlano {
   renovacao ContratoPlano? @relation("RenovacaoPlano")
   cobrancas Cobranca[]
   consumos ConsumoSessao[]
+  profissionais ContratoProfissional[]
+  renovacaoAutomatica AutorizacaoRenovacao?
   @@index([pacienteId, inicioEm, fimEm])
   @@map("contratos_plano")
 }
@@ -504,11 +534,16 @@ enum TipoComunicacao {
   LEMBRETE_AGENDA
   COBRANCA
   RENOVACAO
+  ANIVERSARIO
+  SATISFACAO
 }
 
 enum SituacaoComunicacao {
   PENDENTE
   ENVIADA_MANUALMENTE
+  EM_ENVIO
+  ACEITA_PROVEDOR
+  REVISAO_NECESSARIA
   CANCELADA
 }
 
@@ -516,6 +551,7 @@ model RegraComunicacao {
   tipo TipoComunicacao @id
   ativa Boolean @default(false)
   antecedenciaDias Int @map("antecedencia_dias")
+  envioAutomatico Boolean @default(false) @map("envio_automatico")
   mensagem String
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
   @@map("regras_comunicacao")
@@ -531,8 +567,64 @@ model MensagemComunicacao {
   situacao SituacaoComunicacao @default(PENDENTE)
   criadaEm DateTime @default(now()) @map("criada_em")
   enviadaEm DateTime? @map("enviada_em")
+  tentativaEm DateTime? @map("tentativa_em")
+  idProvedor String? @map("id_provedor")
+  motivoRevisao String? @map("motivo_revisao")
   canceladaEm DateTime? @map("cancelada_em")
   paciente Paciente @relation(fields:[pacienteId],references:[id],onDelete:Restrict)
   @@index([situacao,tipo,criadaEm])
   @@map("mensagens_comunicacao")
+}
+
+model AnexoClinico {
+  id String @id @default(cuid())
+  pacienteId String @map("paciente_id")
+  autorId String @map("autor_id")
+  autorNome String @map("autor_nome")
+  nome String
+  mime String
+  tamanho Int
+  conteudo Bytes
+  criadoEm DateTime @default(now()) @map("criado_em")
+  paciente Paciente @relation(fields:[pacienteId],references:[id],onDelete:Restrict)
+  @@index([pacienteId,criadoEm])
+  @@map("anexos_clinicos")
+}
+
+model AcessoClinicoServico {
+  profissionalId String @map("profissional_id")
+  servicoId String @map("servico_id")
+  criadoEm DateTime @default(now()) @map("criado_em")
+  profissional Profissional @relation(fields:[profissionalId],references:[id],onDelete:Restrict)
+  servico Servico @relation(fields:[servicoId],references:[id],onDelete:Restrict)
+  @@id([profissionalId,servicoId])
+  @@index([servicoId])
+  @@map("acessos_clinicos_servicos")
+}
+
+model NotaDespesa {
+  despesaId String @id @map("despesa_id")
+  nome String
+  conteudo Bytes
+  tamanho Int
+  criadoEm DateTime @default(now()) @map("criado_em")
+  despesa Despesa @relation(fields:[despesaId],references:[id],onDelete:Restrict)
+  @@map("notas_despesas")
+}
+model ContratoProfissional {
+  contratoId String @map("contrato_id")
+  profissionalId String @map("profissional_id")
+  contrato ContratoPlano @relation(fields:[contratoId],references:[id],onDelete:Restrict)
+  profissional Profissional @relation(fields:[profissionalId],references:[id],onDelete:Restrict)
+  @@id([contratoId,profissionalId])
+  @@map("contratos_profissionais")
+}
+model AutorizacaoRenovacao {
+  contratoId String @id @map("contrato_id")
+  autorizadaPor String @map("autorizada_por")
+  autorizadaEm DateTime @default(now()) @map("autorizada_em")
+  revogadaEm DateTime? @map("revogada_em")
+  referencia String
+  contrato ContratoPlano @relation(fields:[contratoId],references:[id],onDelete:Restrict)
+  @@map("autorizacoes_renovacao")
 }

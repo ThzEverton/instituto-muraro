@@ -1,8 +1,8 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont, type RGB } from 'pdf-lib'
 
-type Relatorio = { inicio: string; fim: string; recebimentosCentavos: number; estornosCentavos: number; taxasCentavos: number; despesasCentavos: number; estornosDespesasCentavos: number; repassesCentavos: number; saldoCentavos: number; aReceberCentavos: number }
+type Relatorio = { inicio: string; fim: string; recebimentosCentavos: number; estornosCentavos: number; taxasCentavos: number; despesasCentavos: number; estornosDespesasCentavos: number; repassesCentavos: number; saldoCentavos: number; aReceberCentavos: number; aPagarCentavos?: number }
 
-const cor = {
+export const cor = {
   marinho: rgb(0.075, 0.16, 0.27),
   azul: rgb(0.13, 0.28, 0.43),
   verde: rgb(0.10, 0.43, 0.38),
@@ -16,6 +16,17 @@ const cor = {
 
 function escrever(pagina: PDFPage, texto: string, x: number, y: number, tamanho: number, fonte: PDFFont, tinta: RGB, alinhar: 'esquerda' | 'direita' = 'esquerda') {
   pagina.drawText(texto, { x: alinhar === 'direita' ? x - fonte.widthOfTextAtSize(texto, tamanho) : x, y, size: tamanho, font: fonte, color: tinta })
+}
+
+export function cabecalhoRelatorio(pagina: PDFPage, regular: PDFFont, negrito: PDFFont, titulo: string, subtitulo: string, etiqueta = '') {
+  pagina.drawRectangle({ x: 0, y: 674, width: 595, height: 168, color: cor.marinho })
+  pagina.drawRectangle({ x: 48, y: 771, width: 38, height: 38, color: cor.verde })
+  escrever(pagina, 'IM', 55, 782, 18, negrito, cor.branco)
+  escrever(pagina, 'INSTITUTO MURARO', 100, 793, 12, negrito, cor.branco)
+  escrever(pagina, 'GESTÃO EM FISIOTERAPIA', 100, 777, 8, regular, rgb(0.70, 0.80, 0.87))
+  escrever(pagina, titulo, 48, 733, 20, negrito, cor.branco)
+  escrever(pagina, subtitulo, 48, 704, 11, regular, rgb(0.78, 0.87, 0.91))
+  if (etiqueta) escrever(pagina, etiqueta, 547, 704, 9, regular, rgb(0.78, 0.87, 0.91), 'direita')
 }
 
 export async function gerarRelatorioFinanceiroPdf(dados: Relatorio): Promise<Uint8Array> {
@@ -32,14 +43,7 @@ export async function gerarRelatorioFinanceiroPdf(dados: Relatorio): Promise<Uin
   const direita = 547
 
   // Identidade e período.
-  pagina.drawRectangle({ x: 0, y: 674, width: 595, height: 168, color: cor.marinho })
-  pagina.drawRectangle({ x: 48, y: 771, width: 38, height: 38, color: cor.verde })
-  escrever(pagina, 'IM', 55, 782, 18, negrito, cor.branco)
-  escrever(pagina, 'INSTITUTO MURARO', 100, 793, 12, negrito, cor.branco)
-  escrever(pagina, 'GESTÃO EM FISIOTERAPIA', 100, 777, 8, regular, rgb(0.70, 0.80, 0.87))
-  escrever(pagina, 'RELATÓRIO FINANCEIRO', 48, 733, 20, negrito, cor.branco)
-  escrever(pagina, `${data(dados.inicio)}  —  ${data(dados.fim)}`, 48, 704, 11, regular, rgb(0.78, 0.87, 0.91))
-  escrever(pagina, '01 / 01', direita, 704, 9, regular, rgb(0.78, 0.87, 0.91), 'direita')
+  cabecalhoRelatorio(pagina, regular, negrito, 'RELATÓRIO FINANCEIRO', `${data(dados.inicio)}  -  ${data(dados.fim)}`, '01 / 01')
 
   // Leitura imediata dos dois números principais.
   escrever(pagina, 'VISÃO DO PERÍODO', 48, 642, 9, negrito, cor.secundario)
@@ -53,6 +57,7 @@ export async function gerarRelatorioFinanceiroPdf(dados: Relatorio): Promise<Uin
   escrever(pagina, 'Vencimentos no período', 380, 540, 8, regular, cor.secundario)
 
   // Composição compacta, em ordem de cálculo do saldo.
+  if(dados.aPagarCentavos!==undefined) escrever(pagina, 'A pagar no período: '+moeda(dados.aPagarCentavos), 48, 507, 9, negrito, cor.azul)
   escrever(pagina, 'COMPOSIÇÃO DO CAIXA', 48, 485, 10, negrito, cor.marinho)
   escrever(pagina, 'VALOR', direita, 485, 9, negrito, cor.secundario, 'direita')
   pagina.drawLine({ start: { x: 48, y: 472 }, end: { x: direita, y: 472 }, thickness: 1, color: cor.linha })

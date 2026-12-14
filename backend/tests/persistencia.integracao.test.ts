@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, it } from 'vitest'
 import { criarAplicacao } from '../src/app.js'
 import { prisma } from '../src/configuracoes/banco-de-dados.js'
+import { gerarFilaComunicacao, processarEnviosAutomaticos } from '../src/servicos/comunicacao.servico.js'
 import { criarHashSenha } from '../src/utilitarios/senhas.js'
 
 const descrever = process.env.TESTAR_POSTGRES === '1' ? describe : describe.skip
@@ -119,7 +120,7 @@ descrever('persistência PostgreSQL e permissões', () => {
     const servico = await aplicacao.inject({
       method: 'POST', url: '/api/v1/servicos', headers: cabecalhos,
       payload: {
-        nome: 'Sessão Sintética', duracaoMinutos: 50, valorCentavos: 10000,
+        nome: 'Sessão Sintética', duracaoMinutos: 50, valorCentavos: 10000,custoDiretoCentavos:2500,
         capacidade: 3, profissionaisIds: [profissionalId],
       },
     })
@@ -230,6 +231,7 @@ descrever('persistência PostgreSQL e permissões', () => {
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { email: 'fisio-' + sufixo + '@example.test' } })
     const rota = '/api/v1/clinica/pacientes/' + pacienteId + '/prontuario'
     expect((await app.inject({ method: 'GET', url: rota, headers: fisio })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: rota+'/pdf', remoteAddress: '127.0.0.17', headers: fisio })).statusCode).toBe(403)
     expect((await app.inject({ method: 'GET', url: rota, headers: admin })).statusCode).toBe(200)
     expect((await app.inject({ method: 'POST', url: rota, headers: admin, payload: { tipo: 'EVOLUCAO', texto: 'Admin não é autor clínico' } })).statusCode).toBe(403)
     expect((await app.inject({ method: 'GET', url: rota })).statusCode).toBe(401)
@@ -248,9 +250,13 @@ descrever('persistência PostgreSQL e permissões', () => {
     expect((await app.inject({ method: 'GET', url: rota, headers: { authorization: 'Bearer ' + loginRecepcao.json().dados.token } })).statusCode).toBe(403)
     expect((await app.inject({ method: 'POST', url: '/api/v1/clinica/associacoes', headers: admin, payload: { profissionalId: profissionalIdAgenda, usuarioId: usuario.id } })).statusCode).toBe(201)
     const autorizar = (profissionalId: string, ativo: boolean) => app.inject({ method: 'POST', url: '/api/v1/clinica/vinculos', headers: admin, payload: { profissionalId, pacienteId, ativo } })
+    const auto=await app.inject({method:'GET',url:rota,headers:fisio,remoteAddress:'127.0.0.43'})
+    expect(auto.statusCode).toBe(200)
+    const listaAuto=await app.inject({method:'GET',url:'/api/v1/clinica/vinculos?profissionalId='+profissionalIdAgenda,headers:admin,remoteAddress:'127.0.0.43'})
+    expect(listaAuto.json().dados.find((v:{pacienteId:string})=>v.pacienteId===pacienteId)?.origem).toBe('AGENDA')
     expect((await autorizar(profissionalIdAgenda, true)).statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: '/api/v1/clinica/pacientes', headers: fisio })).json().dados.map((p: {id:string}) => p.id)).toContain(pacienteId)
-    expect((await app.inject({ method: 'GET', url: '/api/v1/clinica/pacientes', headers: admin })).json().dados.map((p: {id:string}) => p.id)).toContain(pacienteId)
+    expect((await app.inject({ method: 'GET', url: '/api/v1/clinica/pacientes?busca='+sufixo, headers: admin })).json().dados.map((p: {id:string}) => p.id)).toContain(pacienteId)
     const criado = await app.inject({ method: 'POST', url: rota, headers: fisio, payload: { tipo: 'ANAMNESE', texto: 'Registro sintetico sem dados clinicos reais' } })
     expect(criado.statusCode).toBe(201)
     const entrada = criado.json().dados
@@ -263,6 +269,59 @@ descrever('persistência PostgreSQL e permissões', () => {
     const login = await app.inject({ method: 'POST', url: '/api/v1/autenticacao/entrar', payload: { email, senha } })
     expect(login.statusCode).toBe(200)
     const outro = { authorization: 'Bearer ' + login.json().dados.token }
+    // Agenda individual: a autorização deriva exclusivamente da sessão.
+    const inicioAgenda = new Date('2031-03-11T12:00:00Z')
+    const fimAgenda = new Date('2031-03-11T12:50:00Z')
+    const agMeu = await prisma.agendamento.create({data:{pacienteId,profissionalId:profissionalIdAgenda,servicoId:servicoIdAgenda,inicioEm:inicioAgenda,fimEm:fimAgenda,localAtendimento:'DOMICILIO'}})
+    const agOutro = await prisma.agendamento.create({data:{pacienteId,profissionalId:outroProf.id,servicoId:servicoIdAgenda,inicioEm:inicioAgenda,fimEm:fimAgenda}})
+    try {
+      const url='/api/v1/clinica/minha-agenda?inicio=2031-03-11&fim=2031-03-11'
+      const consultar = (headers: Record<string,string>, caminho=url) => app.inject({method:'GET',url:caminho,headers,remoteAddress:'127.0.0.18'})
+      const minha = await consultar(fisio)
+      expect(minha.statusCode).toBe(200)
+      expect(minha.json().dados.map((a:{id:string})=>a.id)).toEqual([agMeu.id])
+      expect(minha.json().dados[0].paciente.id).toBe(pacienteId)
+      expect(minha.json().dados[0].localAtendimento).toBe('DOMICILIO')
+      expect(minha.json().dados[0].podeConsultarProntuario).toBe(true)
+      const mes=await consultar(fisio,'/api/v1/clinica/minha-agenda?inicio=2031-02-24&fim=2031-04-06')
+      expect(mes.statusCode).toBe(200)
+      expect(mes.json().dados.map((a:{id:string})=>a.id)).toContain(agMeu.id)
+      expect(mes.json().dados.map((a:{id:string})=>a.id)).not.toContain(agOutro.id)
+      expect((await consultar(fisio,'/api/v1/clinica/minha-agenda?inicio=2031-02-24&fim=2031-04-07')).statusCode).toBe(400)
+      expect((await consultar(outro)).json().dados.map((a:{id:string})=>a.id)).toEqual([agOutro.id])
+      expect((await consultar(outro)).json().dados[0].podeConsultarProntuario).toBe(true)
+      expect((await app.inject({method:'GET',url:rota,headers:outro,remoteAddress:'127.0.0.43'})).statusCode).toBe(200)
+      await prisma.agendamento.update({where:{id:agOutro.id},data:{situacao:'CANCELADO'}})
+      expect((await consultar(outro)).json().dados[0].podeConsultarProntuario).toBe(false)
+      expect((await app.inject({method:'GET',url:rota,headers:outro,remoteAddress:'127.0.0.43'})).statusCode).toBe(403)
+      const rotaServicos='/api/v1/clinica/acessos-servicos'
+      const salvarServicos=(headers:Record<string,string>,servicoIds:string[],todos=false)=>app.inject({method:'POST',url:rotaServicos,headers,payload:{profissionalId:outroProf.id,servicoIds,todos},remoteAddress:'127.0.0.44'})
+      expect((await salvarServicos(outro,[servicoIdAgenda])).statusCode).toBe(403)
+      expect((await salvarServicos(admin,['servico-inexistente'])).statusCode).toBe(400)
+      expect((await salvarServicos(admin,[servicoIdAgenda])).statusCode).toBe(200)
+      expect((await app.inject({method:'GET',url:rota,headers:outro,remoteAddress:'127.0.0.44'})).statusCode).toBe(200)
+      const listaServicos=await app.inject({method:'GET',url:rotaServicos+'?profissionalId='+outroProf.id,headers:admin,remoteAddress:'127.0.0.44'})
+      expect(listaServicos.json().dados.find((s:{id:string})=>s.id===servicoIdAgenda).autorizado).toBe(true)
+      const semAtendimento=await prisma.paciente.create({data:{nomeCompleto:'QA sem atendimento '+sufixo}})
+      try{
+        expect((await app.inject({method:'GET',url:'/api/v1/clinica/pacientes/'+semAtendimento.id+'/prontuario',headers:outro,remoteAddress:'127.0.0.44'})).statusCode).toBe(403)
+        expect((await salvarServicos(admin,[],true)).statusCode).toBe(200)
+        expect(await prisma.acessoClinicoServico.count({where:{profissionalId:outroProf.id}})).toBe(await prisma.servico.count({where:{ativo:true}}))
+        expect((await autorizar(outroProf.id,false)).statusCode).toBe(200)
+        expect((await app.inject({method:'GET',url:rota,headers:outro,remoteAddress:'127.0.0.44'})).statusCode).toBe(403)
+        expect((await salvarServicos(admin,[],true)).statusCode).toBe(200)
+        expect((await app.inject({method:'GET',url:rota,headers:outro,remoteAddress:'127.0.0.44'})).statusCode).toBe(403)
+      }finally{
+        await salvarServicos(admin,[])
+        await prisma.paciente.delete({where:{id:semAtendimento.id}})
+      }
+      expect((await consultar(fisio,url+'&profissionalId='+outroProf.id)).statusCode).toBe(400)
+      expect((await consultar(fisio,'/api/v1/agendamentos?inicioEm=2031-03-11T00:00:00Z&fimEm=2031-03-12T00:00:00Z')).statusCode).toBe(403)
+      expect((await consultar(admin)).statusCode).toBe(403)
+      expect((await consultar({})).statusCode).toBe(401)
+    } finally {
+      await prisma.agendamento.deleteMany({where:{id:{in:[agMeu.id,agOutro.id]}}})
+    }
     expect((await autorizar(outroProf.id, true)).statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: rota, headers: outro })).json().dados.entradas).toHaveLength(0)
     const payload = { tipo: 'ANAMNESE', texto: 'Registro revisado sintetico', versao: entrada.versao, finalizar: true }
@@ -270,12 +329,40 @@ descrever('persistência PostgreSQL e permissões', () => {
     expect((await app.inject({ method: 'PATCH', url: destino, headers: outro, payload })).statusCode).toBe(404)
     expect((await app.inject({ method: 'PATCH', url: destino, headers: fisio, payload })).statusCode).toBe(200)
     expect((await app.inject({ method: 'PATCH', url: destino, headers: fisio, payload })).statusCode).toBe(409)
+    const clinica = (method:'POST'|'PATCH',url:string,payload:object)=>app.inject({method,url,headers:fisio,payload,remoteAddress:'127.0.0.29'})
+    expect((await clinica('POST',rota,{tipo:'EVOLUCAO',texto:'Inválido',dadosClinicos:{dor:11}})).statusCode).toBe(400)
+    expect((await clinica('POST',rota,{tipo:'ADENDO',texto:'Inválido',registroOriginalId:'nao-existe'})).statusCode).toBe(400)
+    const anexosRota=rota.replace('/prontuario','/anexos')
+    const bytes=Buffer.from('%PDF-1.4\nArquivo sintético de teste')
+    const anexo=await clinica('POST',anexosRota,{nome:'teste.pdf',mime:'application/pdf',conteudo:bytes.toString('base64')})
+    expect(anexo.statusCode).toBe(201)
+    expect(anexo.json().dados.conteudo).toBeUndefined()
+    const anexoId=anexo.json().dados.id
+    const lerAnexo=(headers:Record<string,string>)=>app.inject({method:'GET',url:anexosRota+'/'+anexoId,headers,remoteAddress:'127.0.0.30'})
+    expect((await lerAnexo(fisio)).json().dados.conteudo).toBe(bytes.toString('base64'))
+    expect((await lerAnexo(admin)).statusCode).toBe(200)
+    expect((await lerAnexo({})).statusCode).toBe(401)
+    expect((await clinica('POST',anexosRota,{nome:'falso.pdf',mime:'application/pdf',conteudo:Buffer.from('invalido').toString('base64')})).statusCode).toBe(400)
+    const plano=await clinica('POST',rota,{tipo:'PLANO_TERAPEUTICO',texto:'Plano fictício',dadosClinicos:{objetivos:'Objetivo fictício',frequencia:'2 vezes por semana',sessoesPrevistas:10}})
+    expect(plano.statusCode).toBe(201)
+    const dp=plano.json().dados
+    expect((await clinica('PATCH',rota+'/'+dp.id,{tipo:'PLANO_TERAPEUTICO',texto:'Plano fictício',versao:dp.versao,finalizar:true})).statusCode).toBe(200)
+    const evol=await clinica('POST',rota,{tipo:'EVOLUCAO',texto:'Evolução fictícia',dadosClinicos:{dor:0,sessaoNumero:1,conduta:'Conduta fictícia'}})
+    expect(evol.statusCode).toBe(201)
+    expect(evol.json().dados.dadosClinicos.dor).toBe(0)
+    const adendo=await clinica('POST',rota,{tipo:'ADENDO',texto:'Complemento fictício',registroOriginalId:entrada.id})
+    expect(adendo.statusCode).toBe(201)
+    expect(adendo.json().dados.registroOriginalId).toBe(entrada.id)
+    expect((await clinica('PATCH',rota+'/'+adendo.json().dados.id,{tipo:'ADENDO',texto:'Complemento fictício',versao:adendo.json().dados.versao,finalizar:true})).statusCode).toBe(200)
+
     await expect(prisma.entradaProntuario.update({ where: { id: entrada.id }, data: { texto: 'Alteracao direta indevida' } })).rejects.toThrow()
     await expect(prisma.entradaProntuario.delete({ where: { id: entrada.id } })).rejects.toThrow()
     expect((await app.inject({ method: 'GET', url: rota, headers: outro })).json().dados.entradas[0].situacao).toBe('FINALIZADO')
     expect((await app.inject({ method: 'GET', url: rota, headers: admin })).json().dados.entradas[0].situacao).toBe('FINALIZADO')
     expect((await autorizar(profissionalIdAgenda, false)).statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: rota, headers: fisio })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: rota+'/pdf', remoteAddress: '127.0.0.17', headers: fisio })).statusCode).toBe(403)
+    expect((await lerAnexo(fisio)).statusCode).toBe(403)
     expect((await app.inject({ method: 'POST', url: rota, headers: fisio, payload: { tipo: 'EVOLUCAO', texto: 'Nao autorizado' } })).statusCode).toBe(403)
     expect(await prisma.registroAuditoria.count({ where: { entidade: 'entrada_prontuario', entidadeId: entrada.id } })).toBe(2)
   })
@@ -285,7 +372,20 @@ descrever('persistência PostgreSQL e permissões', () => {
     const admin = { authorization: 'Bearer ' + tokenAdministrador }
     const fisio = { authorization: 'Bearer ' + tokenFisioterapeuta }
     const atendimento = await prisma.agendamento.findFirstOrThrow({ where: { pacienteId, profissionalId: profissionalIdAgenda, servicoId: servicoIdAgenda } })
-    const payload = { titulo: 'Pre-consulta sintetica', servicoId: servicoIdAgenda, perguntas: [
+    const diaAgenda=atendimento.inicioEm.toISOString().slice(0,10)
+      const limiteAgenda=new Date(atendimento.fimEm.getTime()+86400000).toISOString()
+      const inicioAgenda=new Date(atendimento.inicioEm.getTime()-86400000).toISOString()
+      const consultaAgenda=async(headers:Record<string,string>,individual=false)=>{
+        const url=individual?'/api/v1/clinica/minha-agenda?inicio='+new Date(atendimento.inicioEm.getTime()-86400000).toISOString().slice(0,10)+'&fim='+new Date(atendimento.fimEm.getTime()+86400000).toISOString().slice(0,10):'/api/v1/agendamentos?inicioEm='+encodeURIComponent(inicioAgenda)+'&fimEm='+encodeURIComponent(limiteAgenda)
+        const r=await app.inject({method:'GET',url,headers,remoteAddress:'127.0.0.42'})
+        expect(r.statusCode).toBe(200)
+        const item=r.json().dados.find((x:{id:string})=>x.id===atendimento.id)
+        expect(item).toBeDefined()
+        expect(item.linksFormulario).toBeUndefined()
+        return item.preConsulta
+      }
+      expect((await consultaAgenda(admin)).situacao).toBe('SEM_LINK')
+      const payload = { titulo: 'Pre-consulta sintetica', servicoId: servicoIdAgenda, perguntas: [
       { id: 'motivo', rotulo: 'Motivo', tipo: 'TEXTO', obrigatoria: true },
       { id: 'sim', rotulo: 'Confirmacao', tipo: 'SIM_NAO', obrigatoria: true },
     ] }
@@ -302,6 +402,8 @@ descrever('persistência PostgreSQL e permissões', () => {
     const atual = await emitir(m.id)
     expect(atual.statusCode).toBe(201)
     const token = atual.json().dados.token
+      expect((await consultaAgenda(admin)).situacao).toBe('PENDENTE')
+      expect((await consultaAgenda(fisio,true)).situacao).toBe('PENDENTE')
     const consultar = (token: string) => app.inject({ method: 'POST', url: '/api/v1/formulario-publico/consultar', payload: { token } })
     const enviar = (respostas: object) => app.inject({ method: 'POST', url: '/api/v1/formulario-publico/enviar', payload: { token, respostas } })
     expect((await consultar(anterior.json().dados.token)).statusCode).toBe(410)
@@ -314,6 +416,11 @@ descrever('persistência PostgreSQL e permissões', () => {
     expect((await enviar({ motivo: 'Teste', sim: false, extra: 'indevido' })).statusCode).toBe(400)
     const resultados = await Promise.all([enviar({ motivo: 'Resposta sintetica', sim: false }), enviar({ motivo: 'Resposta sintetica', sim: false })])
     expect(resultados.map(r => r.statusCode).sort()).toEqual([201,410])
+      const respostaAgenda=await consultaAgenda(admin)
+      expect(respostaAgenda.situacao).toBe('RESPONDIDA')
+      expect(respostaAgenda.respondidos).toBe(1)
+      expect(respostaAgenda.ultimaRespostaEm).toBeTruthy()
+      expect((await consultaAgenda(fisio,true)).situacao).toBe('RESPONDIDA')
     expect((await consultar(token)).statusCode).toBe(410)
     expect((await emitir(m.id)).statusCode).toBe(409)
     const listagem = await app.inject({ method: 'GET', url: '/api/v1/formularios/links?agendamentoId=' + atendimento.id, headers: admin })
@@ -322,11 +429,21 @@ descrever('persistência PostgreSQL e permissões', () => {
     expect(listagem.json().dados[0].respostas[0].respostas).toBeUndefined()
     const rota = '/api/v1/clinica/pacientes/' + pacienteId + '/prontuario'
     expect((await app.inject({ method: 'GET', url: rota, headers: fisio })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: rota+'/pdf', remoteAddress: '127.0.0.17', headers: fisio })).statusCode).toBe(403)
     expect((await app.inject({ method: 'GET', url: rota, headers: admin })).statusCode).toBe(200)
     expect((await app.inject({ method: 'POST', url: '/api/v1/clinica/vinculos', headers: admin, payload: { profissionalId: profissionalIdAgenda, pacienteId, ativo: true } })).statusCode).toBe(200)
     const prontuario = await app.inject({ method: 'GET', url: rota, headers: fisio })
     expect(prontuario.statusCode).toBe(200)
     expect(prontuario.json().dados.formularios[0].respostas.sim).toBe(false)
+    const pdfRota=rota+'/pdf'
+    const exportado=await app.inject({method:'GET',url:pdfRota,remoteAddress:'127.0.0.17',headers:fisio})
+    expect(exportado.statusCode).toBe(200)
+    expect(exportado.headers['content-type']).toContain('application/pdf')
+    expect(exportado.headers['cache-control']).toContain('no-store')
+    expect(exportado.rawPayload.subarray(0,5).toString()).toBe('%PDF-')
+    expect((await app.inject({method:'GET',url:pdfRota,remoteAddress:'127.0.0.17',headers:admin})).statusCode).toBe(200)
+    expect((await app.inject({method:'GET',url:pdfRota,remoteAddress:'127.0.0.17'})).statusCode).toBe(401)
+    expect(await prisma.registroAuditoria.count({where:{entidadeId:pacienteId,acao:'EXPORTAR_PRONTUARIO_PDF'}})).toBe(2)
     const respostaId = prontuario.json().dados.formularios[0].id
     await expect(prisma.respostaFormulario.delete({ where: { id: respostaId } })).rejects.toThrow()
     await expect(prisma.modeloFormulario.update({ where: { id: m.id }, data: { titulo: 'Alteracao indevida' } })).rejects.toThrow()
@@ -339,6 +456,9 @@ descrever('persistência PostgreSQL e permissões', () => {
     const token2 = link2.json().dados.token
     await prisma.linkFormulario.update({ where: { id: link2.json().dados.id }, data: { expiraEm: new Date(0) } })
     expect((await consultar(token2)).statusCode).toBe(410)
+      const parcial=await consultaAgenda(admin)
+      expect(parcial.situacao).toBe('PARCIAL')
+      expect(parcial.indisponiveis).toBe(1)
   })
 
   it('controla contratos, sessões, parcelas, taxas, recebimentos e repasses', async () => {
@@ -447,6 +567,45 @@ descrever('persistência PostgreSQL e permissões', () => {
     expect((await itens())[0].situacao).toBe('ENVIADA_MANUALMENTE')
     await patch('pacientes/'+pacienteId+'/autorizacao',{aceita:false})
     await patch('regras/CONFIRMACAO_AGENDA',{ativa:false,antecedenciaDias:3,mensagem:'Olá {nome}, confirme {data} às {hora}.'})
+  })
+
+  it('automatiza mensagens sem duplicar nem reenviar tentativas incertas', async()=>{
+    const agora=new Date('2037-02-11T13:00:00Z')
+    const anterior=await prisma.regraComunicacao.findUnique({where:{tipo:'ANIVERSARIO'}})
+    const pacientes=[]
+    try{
+      await prisma.regraComunicacao.upsert({where:{tipo:'ANIVERSARIO'},create:{tipo:'ANIVERSARIO',ativa:true,envioAutomatico:true,antecedenciaDias:0,mensagem:'Olá {nome}, feliz aniversário!'},update:{ativa:true,envioAutomatico:true,antecedenciaDias:0,mensagem:'Olá {nome}, feliz aniversário!'}})
+      for(const nome of ['Aceite','Incerto','Revogado']){
+        pacientes.push(await prisma.paciente.create({data:{nomeCompleto:'QA '+nome+' '+sufixo,dataNascimento:new Date('1990-02-11'),whatsapp:'11900000000',whatsappAutorizado:'5511900000000',autorizadoWhatsAppEm:new Date()}}))
+      }
+      await gerarFilaComunicacao(false,agora);await gerarFilaComunicacao(false,agora)
+      const ids=pacientes.map(p=>p.id)
+      const fila=await prisma.mensagemComunicacao.findMany({where:{pacienteId:{in:ids},tipo:'ANIVERSARIO'}})
+      expect(fila).toHaveLength(3)
+      await prisma.paciente.update({where:{id:ids[2]},data:{autorizadoWhatsAppEm:null,whatsappAutorizado:null}})
+      const chamadas=new Map<string,number>()
+      const incerto=fila.find(f=>f.pacienteId===ids[1])!.id
+      const provedor=async(d:{id:string;telefone:string;mensagem:string})=>{
+        chamadas.set(d.id,(chamadas.get(d.id)??0)+1)
+        if(d.id===incerto)throw Error('Timeout simulado')
+        return 'teste-'+d.id
+      }
+      await Promise.all([processarEnviosAutomaticos(provedor,agora),processarEnviosAutomaticos(provedor,agora)])
+      await processarEnviosAutomaticos(provedor,agora)
+      const final=await prisma.mensagemComunicacao.findMany({where:{pacienteId:{in:ids},tipo:'ANIVERSARIO'}})
+      expect(final.find(f=>f.pacienteId===ids[0])?.situacao).toBe('ACEITA_PROVEDOR')
+      expect(final.find(f=>f.pacienteId===ids[1])?.situacao).toBe('REVISAO_NECESSARIA')
+      expect(final.find(f=>f.pacienteId===ids[2])?.situacao).toBe('CANCELADA')
+      expect(chamadas.get(fila.find(f=>f.pacienteId===ids[0])!.id)).toBe(1)
+      expect(chamadas.get(incerto)).toBe(1)
+      expect(chamadas.has(fila.find(f=>f.pacienteId===ids[2])!.id)).toBe(false)
+    }finally{
+      const ids=pacientes.map(p=>p.id)
+      await prisma.mensagemComunicacao.deleteMany({where:{pacienteId:{in:ids}}})
+      await prisma.paciente.deleteMany({where:{id:{in:ids}}})
+      if(anterior)await prisma.regraComunicacao.update({where:{tipo:'ANIVERSARIO'},data:{ativa:anterior.ativa,envioAutomatico:anterior.envioAutomatico,antecedenciaDias:anterior.antecedenciaDias,mensagem:anterior.mensagem}})
+      else await prisma.regraComunicacao.deleteMany({where:{tipo:'ANIVERSARIO'}})
+    }
   })
 
   it('inativa sem apagar e revoga sessão no logout', async () => {

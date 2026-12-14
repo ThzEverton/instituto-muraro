@@ -10,5 +10,6 @@ export function repositorioDespesa(conexao: Prisma.TransactionClient = prisma) {
     listar: entidade.findMany.bind(entidade),
     buscarUnico: entidade.findUnique.bind(entidade),
     atualizar: entidade.update.bind(entidade),
+    contar: entidade.count.bind(entidade),
   }
 }

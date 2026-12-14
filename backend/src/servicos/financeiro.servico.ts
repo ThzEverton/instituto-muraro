@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto'
+import { repositorioNotaDespesa } from '../repositorios/nota-despesa.repositorio.js'
+import { repositorioAutorizacaoRenovacao } from '../repositorios/autorizacao-renovacao.repositorio.js'
+import { repositorioUsuario } from '../repositorios/usuario.repositorio.js'
 import { travarFinanceiro } from '../repositorios/transacao.repositorio.js'
 import { travarAgendamento } from '../repositorios/agendamento.repositorio.js'
 import { repositorioAgendamento } from '../repositorios/agendamento.repositorio.js'
@@ -56,7 +60,7 @@ async function transacao<T>(fn:(t:Prisma.TransactionClient)=>Promise<T>) {
   },{timeout:15000})
 }
 
-const incluirContrato = { paciente:{select:{nomeCompleto:true}}, cobrancas:{orderBy:{parcela:'asc' as const}}, _count:{select:{consumos:true}} } as const
+const incluirContrato = { profissionais:{select:{profissionalId:true,profissional:{select:{nome:true}}}},renovacaoAutomatica:true,renovacao:{select:{id:true}},paciente:{select:{nomeCompleto:true}}, cobrancas:{orderBy:{parcela:'asc' as const}}, _count:{select:{consumos:true}} } as const
 
 const incluirCobranca = { paciente:{select:{nomeCompleto:true}}, recebimentos:{orderBy:{recebidoEm:'desc' as const},include:{comissao:true}} } as const
 
@@ -131,13 +135,16 @@ export async function criarContrato(req: EntradaOperacao) {
         repositorioPlanoTratamento(t).buscarUnico({where:{id:d.planoId},include:{servico:true}}),repositorioPaciente(t).buscarUnico({where:{id:d.pacienteId}}),
         d.parceriaId?repositorioParceria(t).buscarUnico({where:{id:d.parceriaId}}):null,d.renovacaoDeId?repositorioContratoPlano(t).buscarUnico({where:{id:d.renovacaoDeId}}):null])
       if(!plano?.ativo||!plano.servico.ativo||!paciente?.ativo||(d.parceriaId&&!parceria?.ativo))return falhar(400,'Plano, paciente ou parceria indisponível')
+      const profissionais=d.profissionalIds??[]
+      const elegiveis=await repositorioProfissional(t).listar({where:{id:{in:profissionais},ativo:true,servicos:{some:{servicoId:plano.servicoId}}},select:{id:true}})
+      if(elegiveis.length!==profissionais.length)return falhar(400,'Selecione profissionais ativos habilitados para este serviço')
       const inicio=data(d.inicioEm), fim=somarDias(inicio,plano.validadeDias-1)
       if(d.renovacaoDeId&&(!anterior||anterior.pacienteId!==d.pacienteId||anterior.servicoId!==plano.servicoId||inicio<=anterior.fimEm))return falhar(400,'Renovação deve ser do mesmo paciente e serviço após o término')
       if(data(d.primeiroVencimento)<inicio)return falhar(400,'Primeiro vencimento anterior ao início')
       const desconto=parceria?.descontoPontosBase??0, valor=plano.valorCentavos-arredondar(plano.valorCentavos,desconto)
       if(valor<d.quantidadeParcelas)return falhar(400,'Valor insuficiente para a quantidade de parcelas')
       const base=Math.floor(valor/d.quantidadeParcelas),resto=valor%d.quantidadeParcelas
-      const c=await repositorioContratoPlano(t).criar({data:{chaveOperacao:d.chaveOperacao,pacienteId:d.pacienteId,planoId:d.planoId,parceriaId:d.parceriaId,renovacaoDeId:d.renovacaoDeId,nomePlano:plano.nome,servicoId:plano.servicoId,modalidade:plano.modalidade,sessoesContratadas:plano.sessoes,valorOriginalCentavos:plano.valorCentavos,descontoPontosBase:desconto,valorFinalCentavos:valor,quantidadeParcelas:d.quantidadeParcelas,inicioEm:inicio,fimEm:fim,cobrancas:{create:Array.from({length:d.quantidadeParcelas},(_,i)=>({pacienteId:d.pacienteId,descricao:plano.nome+' - parcela '+(i+1)+'/'+d.quantidadeParcelas,parcela:i+1,valorCentavos:base+(i<resto?1:0),vencimentoEm:mes(data(d.primeiroVencimento),i)}))}},include:incluirContrato})
+      const c=await repositorioContratoPlano(t).criar({data:{chaveOperacao:d.chaveOperacao,pacienteId:d.pacienteId,planoId:d.planoId,parceriaId:d.parceriaId,renovacaoDeId:d.renovacaoDeId,nomePlano:plano.nome,servicoId:plano.servicoId,modalidade:plano.modalidade,sessoesContratadas:plano.sessoes,valorOriginalCentavos:plano.valorCentavos,descontoPontosBase:desconto,valorFinalCentavos:valor,quantidadeParcelas:d.quantidadeParcelas,inicioEm:inicio,fimEm:fim,profissionais:{create:profissionais.map(profissionalId=>({profissionalId}))},cobrancas:{create:Array.from({length:d.quantidadeParcelas},(_,i)=>({pacienteId:d.pacienteId,descricao:plano.nome+' - parcela '+(i+1)+'/'+d.quantidadeParcelas,parcela:i+1,valorCentavos:base+(i<resto?1:0),vencimentoEm:mes(data(d.primeiroVencimento),i)}))}},include:incluirContrato})
       await auditar(t,req.identidade!.id,d.renovacaoDeId?'RENOVAR':'CONTRATAR','contrato_plano',c.id)
       return contratoComSaldo(c)
     });return retornarResultado(201, {dados})}catch(e){return tratar(e)}
@@ -147,8 +154,9 @@ export async function registrarConsumo(req: EntradaOperacao) {
     const r=v.consumo.safeParse(req.corpo);if(!r.success)return retornarResultado(400, {erro:'Consumo inválido'})
     try{const dados=await transacao(async t=>{
       await travarAgendamento(t, r.data.agendamentoId)
-      const a=await repositorioAgendamento(t).buscarUnico({where:{id:r.data.agendamentoId}}),c=await repositorioContratoPlano(t).buscarUnico({where:{id:r.data.contratoId},include:{_count:{select:{consumos:true}}}})
+      const a=await repositorioAgendamento(t).buscarUnico({where:{id:r.data.agendamentoId}}),c=await repositorioContratoPlano(t).buscarUnico({where:{id:r.data.contratoId},include:{profissionais:true,_count:{select:{consumos:true}}}})
       if(!a||!c||a.situacao!=='CONCLUIDO'||a.pacienteId!==c.pacienteId||a.servicoId!==c.servicoId)return falhar(400,'Atendimento concluído do mesmo paciente e serviço é obrigatório')
+      if(c.profissionais.length&&!c.profissionais.some(p=>p.profissionalId===a.profissionalId))return falhar(400,'Profissional não faz parte deste contrato compartilhado')
       const dia=data(dataLocal(a.inicioEm).data)
       if(dia<c.inicioEm||dia>c.fimEm||c._count.consumos>=c.sessoesContratadas)return falhar(409,'Contrato fora da validade ou sem sessões')
       const item=await repositorioConsumoSessao(t).criar({data:r.data})
@@ -208,26 +216,64 @@ export async function estornarRecebimento(req: EntradaOperacao) {
     })}}catch(e){return tratar(e)}
 }
 
+const incluirDespesa={notaArquivo:{select:{nome:true,tamanho:true,criadoEm:true}}} as const
+function situacaoDespesa(d:{pagaEm:Date|null;canceladaEm:Date|null;estornadaEm:Date|null;vencimentoEm:Date|null}){
+ return d.canceladaEm?'CANCELADA':d.estornadaEm?'ESTORNADA':d.pagaEm?'PAGA':d.vencimentoEm&&d.vencimentoEm<hoje()?'VENCIDA':'PENDENTE'
+}
 export async function listarDespesas(req: EntradaOperacao) {
     const r=v.consultaPeriodo.safeParse(req.consulta);if(!r.success)return retornarResultado(400, {erro:'Período inválido'})
-    return {dados:await repositorioDespesa().listar({where:{ocorridaEm:{gte:data(r.data.inicio),lt:somarDias(data(r.data.fim),1)}},orderBy:{ocorridaEm:'desc'},take:500})}
+    const where={vencimentoEm:{gte:data(r.data.inicio),lt:somarDias(data(r.data.fim),1)}}
+    const [itens,total,abertas,pagas,vencidas]=await emTransacao([
+      repositorioDespesa().listar({where,include:incluirDespesa,orderBy:[{vencimentoEm:'asc'},{id:'asc'}],take:500}),
+      repositorioDespesa().contar({where}),
+      repositorioDespesa().agregar({where:{...where,pagaEm:null,canceladaEm:null,estornadaEm:null},_sum:{valorCentavos:true}}),
+      repositorioDespesa().agregar({where:{...where,pagaEm:{not:null},canceladaEm:null,estornadaEm:null},_sum:{valorCentavos:true}}),
+      repositorioDespesa().agregar({where:{vencimentoEm:{...where.vencimentoEm,lt:new Date(Math.min(where.vencimentoEm.lt.getTime(),hoje().getTime()))},pagaEm:null,canceladaEm:null,estornadaEm:null},_sum:{valorCentavos:true}})
+    ])
+    return {dados:itens.map(d=>({...d,situacao:situacaoDespesa(d)})),total,aPagarCentavos:abertas._sum.valorCentavos??0,pagasCentavos:pagas._sum.valorCentavos??0,vencidasCentavos:vencidas._sum.valorCentavos??0}
 }
 
 export async function criarDespesa(req: EntradaOperacao) {
     const r=v.despesa.safeParse(req.corpo);if(!r.success)return retornarResultado(400, {erro:'Despesa inválida'})
-    const dados=await transacao(async t=>{const c=await repositorioDespesa(t).criar({data:{...r.data,ocorridaEm:data(r.data.ocorridaEm)}});await auditar(t,req.identidade!.id,'CRIAR','despesa',c.id);return c})
-    return retornarResultado(201, {dados})
+    const {meses=1,paga=true,vencimentoEm,ocorridaEm,...d}=r.data
+    const vencimento=data(vencimentoEm??ocorridaEm)
+    if(paga&&data(ocorridaEm)>hoje())return retornarResultado(400,{erro:'Pagamento não pode estar no futuro'})
+    if(meses>1&&(paga||d.notaNumero||d.notaEmitente))return retornarResultado(400,{erro:'Despesas recorrentes devem começar em aberto, sem nota fiscal duplicada'})
+    const dados=await transacao(async t=>{
+      const serieId=meses>1?randomUUID():null
+      const itens=[]
+      for(let i=0;i<meses;i++){
+        const c=await repositorioDespesa(t).criar({data:{...d,chaveOperacao:i===0?d.chaveOperacao:randomUUID(),ocorridaEm:mes(data(ocorridaEm),i),vencimentoEm:mes(vencimento,i),pagaEm:paga?data(ocorridaEm):null,serieId},include:incluirDespesa})
+        await auditar(t,req.identidade!.id,'CRIAR','despesa',c.id);itens.push(c)
+      }
+      return {...itens[0],situacao:situacaoDespesa(itens[0]),quantidadeGerada:itens.length}
+    })
+    return retornarResultado(201,{dados})
 }
 
 export async function estornarDespesa(req: EntradaOperacao) {
     const r=v.motivo.safeParse(req.corpo);if(!r.success)return retornarResultado(400, {erro:'Informe motivo'})
     const {id}=req.parametros as {id:string}
-    try{return {dados:await transacao(async t=>{const atual=await repositorioDespesa(t).buscarUnico({where:{id}});if(!atual)return falhar(404,'Despesa inexistente');if(atual.estornadaEm)return falhar(409,'Despesa já estornada');const c=await repositorioDespesa(t).atualizar({where:{id},data:{estornadaEm:new Date(),motivoEstorno:r.data.motivo}});await auditar(t,req.identidade!.id,'ESTORNAR','despesa',id);return c})}}catch(e){return tratar(e)}
+    try{return {dados:await transacao(async t=>{const atual=await repositorioDespesa(t).buscarUnico({where:{id}});if(!atual)return falhar(404,'Despesa inexistente');if(atual.estornadaEm||atual.canceladaEm)return falhar(409,'Despesa já encerrada');const c=await repositorioDespesa(t).atualizar({where:{id},data:atual.pagaEm?{estornadaEm:new Date(),motivoEstorno:r.data.motivo}:{canceladaEm:new Date(),motivoCancelamento:r.data.motivo}});await auditar(t,req.identidade!.id,atual.pagaEm?'ESTORNAR':'CANCELAR','despesa',id);return c})}}catch(e){return tratar(e)}
 }
 
 export async function listarComissoes(req: EntradaOperacao) {
     const r=v.consultaPeriodo.safeParse(req.consulta);if(!r.success)return retornarResultado(400, {erro:'Período inválido'})
-    return {dados:await repositorioComissao().listar({where:{criadaEm:{gte:data(r.data.inicio),lt:somarDias(data(r.data.fim),1)}},orderBy:{criadaEm:'desc'},take:500})}
+    const where={criadaEm:{gte:data(r.data.inicio),lt:somarDias(data(r.data.fim),1)}}
+    const [dados,pendentes,pagas,canceladas]=await emTransacao([
+      repositorioComissao().listar({where,orderBy:{criadaEm:'desc'},take:500}),
+      repositorioComissao().agruparPorProfissional({...where,pagaEm:null,canceladaEm:null}),
+      repositorioComissao().agruparPorProfissional({...where,pagaEm:{not:null},canceladaEm:null}),
+      repositorioComissao().agruparPorProfissional({...where,canceladaEm:{not:null}})
+    ])
+    const resumo=new Map<string,{profissionalId:string;pendenteCentavos:number;pagoCentavos:number;canceladoCentavos:number;quantidade:number}>()
+    for(const [grupo,chave] of [[pendentes,'pendenteCentavos'],[pagas,'pagoCentavos'],[canceladas,'canceladoCentavos']] as const){
+      for(const item of grupo){
+        const linha=resumo.get(item.profissionalId)??{profissionalId:item.profissionalId,pendenteCentavos:0,pagoCentavos:0,canceladoCentavos:0,quantidade:0}
+        linha[chave]=item._sum.valorCentavos??0;linha.quantidade+=item._count._all;resumo.set(item.profissionalId,linha)
+      }
+    }
+    return {dados,resumoPorProfissional:[...resumo.values()]}
 }
 
 export async function registrarComissao(req: EntradaOperacao) {
@@ -254,19 +300,20 @@ export async function consultarRelatorio(req: EntradaOperacao) {
     const civil={gte:data(r.data.inicio),lt:somarDias(data(r.data.fim),1)}
     const real={gte:new Date(r.data.inicio+'T00:00:00-03:00'),lt:new Date(somarDias(data(r.data.fim),1).toISOString().slice(0,10)+'T00:00:00-03:00')}
     const dados=await transacao(async t=>{
-      const [entradas,estornos,despesas,despesasEstornadas,comissoes,cobrancas]=await Promise.all([
+      const [entradas,estornos,despesas,despesasEstornadas,comissoes,cobrancas,aPagar]=await Promise.all([
         repositorioRecebimento(t).agregar({where:{recebidoEm:real},_sum:{valorCentavos:true,taxaCentavos:true}}),
         repositorioRecebimento(t).agregar({where:{estornadoEm:real},_sum:{valorCentavos:true,taxaCentavos:true}}),
-        repositorioDespesa(t).agregar({where:{ocorridaEm:civil},_sum:{valorCentavos:true}}),
-        repositorioDespesa(t).agregar({where:{estornadaEm:real},_sum:{valorCentavos:true}}),
+        repositorioDespesa(t).agregar({where:{pagaEm:civil},_sum:{valorCentavos:true}}),
+        repositorioDespesa(t).agregar({where:{estornadaEm:real,pagaEm:{not:null}},_sum:{valorCentavos:true}}),
         repositorioComissao(t).agregar({where:{pagaEm:real},_sum:{valorCentavos:true}}),
-        repositorioCobranca(t).listar({where:{vencimentoEm:civil,situacao:{notIn:['CANCELADA','ESTORNADA']}},select:{valorCentavos:true,vencimentoEm:true,situacao:true,recebimentos:{where:{estornadoEm:null},select:{valorCentavos:true,estornadoEm:true}}}})
+        repositorioCobranca(t).listar({where:{vencimentoEm:civil,situacao:{notIn:['CANCELADA','ESTORNADA']}},select:{valorCentavos:true,vencimentoEm:true,situacao:true,recebimentos:{where:{estornadoEm:null},select:{valorCentavos:true,estornadoEm:true}}}}),
+        repositorioDespesa(t).agregar({where:{vencimentoEm:civil,pagaEm:null,canceladaEm:null,estornadaEm:null},_sum:{valorCentavos:true}})
       ])
       const bruto=entradas._sum.valorCentavos??0, estornado=estornos._sum.valorCentavos??0, taxas=(entradas._sum.taxaCentavos??0)-(estornos._sum.taxaCentavos??0)
       const despesasBrutas=despesas._sum.valorCentavos??0, estornoDespesas=despesasEstornadas._sum.valorCentavos??0, repasses=comissoes._sum.valorCentavos??0
       const saldo=bruto-estornado-taxas-despesasBrutas+estornoDespesas-repasses
       const aberto=cobrancas.reduce((s,c)=>s+cobrancaComSaldo(c).saldoCentavos,0)
-      return {inicio:r.data.inicio,fim:r.data.fim,recebimentosCentavos:bruto,estornosCentavos:estornado,taxasCentavos:taxas,despesasCentavos:despesasBrutas,estornosDespesasCentavos:estornoDespesas,repassesCentavos:repasses,saldoCentavos:saldo,aReceberCentavos:aberto}
+      return {inicio:r.data.inicio,fim:r.data.fim,recebimentosCentavos:bruto,estornosCentavos:estornado,taxasCentavos:taxas,despesasCentavos:despesasBrutas,estornosDespesasCentavos:estornoDespesas,repassesCentavos:repasses,saldoCentavos:saldo,aReceberCentavos:aberto,aPagarCentavos:aPagar._sum.valorCentavos??0}
     })
     return {dados}
 }
@@ -278,3 +325,89 @@ export async function salvarConfiguracao(req: EntradaOperacao) {
     const dados=await transacao(async t=>{const c=await repositorioConfiguracaoClinica(t).criarOuAtualizar({where:{id:'clinica'},create:{id:'clinica',...r.data},update:r.data});await auditar(t,req.identidade!.id,'ATUALIZAR','configuracao_clinica',c.id);return c})
     return {dados}
 }
+
+export async function pagarDespesa(req:EntradaOperacao){
+ const v1=v.pagarDespesa.safeParse(req.corpo);if(!v1.success||data(v1.data.pagaEm)>hoje())return retornarResultado(400,{erro:'Informe data de pagamento válida, não futura'})
+ const {id}=req.parametros as {id:string}
+ try{return {dados:await transacao(async t=>{
+  const d=await repositorioDespesa(t).buscarUnico({where:{id}})
+  if(!d)return falhar(404,'Despesa inexistente')
+  if(d.pagaEm||d.canceladaEm||d.estornadaEm)return falhar(409,'Despesa já encerrada')
+  if(data(v1.data.pagaEm)<d.ocorridaEm)return falhar(400,'Pagamento anterior ao lançamento')
+  const item=await repositorioDespesa(t).atualizar({where:{id},data:{pagaEm:data(v1.data.pagaEm)},include:incluirDespesa})
+  await auditar(t,req.identidade!.id,'PAGAR','despesa',id)
+  return {...item,situacao:situacaoDespesa(item)}
+ })}}catch(e){return tratar(e)}
+}
+export async function anexarNotaDespesa(req:EntradaOperacao){
+ const r=v.notaDespesa.safeParse(req.corpo);if(!r.success)return retornarResultado(400,{erro:'Nota fiscal inválida'})
+ const {id}=req.parametros as {id:string}
+ const bytes=Buffer.from(r.data.conteudo,'base64')
+ if(bytes.length>5242880||bytes.subarray(0,5).toString()!=='%PDF-'||bytes.toString('base64')!==r.data.conteudo)return retornarResultado(400,{erro:'Envie PDF válido de até 5 MB'})
+ try{return {dados:await transacao(async t=>{
+  const d=await repositorioDespesa(t).buscarUnico({where:{id}})
+  if(!d)return falhar(404,'Despesa inexistente')
+  if(await repositorioNotaDespesa(t).buscarUnico({where:{despesaId:id},select:{despesaId:true}}))return falhar(409,'Nota já anexada; histórico preservado')
+  const nota=await repositorioNotaDespesa(t).criar({data:{despesaId:id,nome:r.data.nome,tamanho:bytes.length,conteudo:bytes},select:{nome:true,tamanho:true,criadoEm:true}})
+  await repositorioDespesa(t).atualizar({where:{id},data:{notaNumero:r.data.numero,notaEmitente:r.data.emitente}})
+  await auditar(t,req.identidade!.id,'ANEXAR_NOTA','despesa',id)
+  return nota
+ })}}catch(e){return tratar(e)}
+}
+export async function baixarNotaDespesa(req:EntradaOperacao){
+ const {id}=req.parametros as {id:string}
+ try{return {dados:await transacao(async t=>{
+  const nota=await repositorioNotaDespesa(t).buscarUnico({where:{despesaId:id}})
+  if(!nota)return falhar(404,'Nota fiscal não encontrada')
+  await auditar(t,req.identidade!.id,'BAIXAR_NOTA','despesa',id)
+  return {nome:nota.nome,conteudo:Buffer.from(nota.conteudo).toString('base64')}
+ })}}catch(e){return tratar(e)}
+}
+export async function configurarRenovacao(req:EntradaOperacao){
+ const r=v.renovarAutomaticamente.safeParse(req.corpo);if(!r.success)return retornarResultado(400,{erro:'Informe a referência da autorização expressa do paciente'})
+ const {id}=req.parametros as {id:string}
+ try{return {dados:await transacao(async t=>{
+  const c=await repositorioContratoPlano(t).buscarUnico({where:{id},include:incluirContrato})
+  if(!c)return falhar(404,'Contrato inexistente')
+  if(c.renovacao)return falhar(409,'Contrato já renovado; configure o contrato mais recente')
+  const repo=repositorioAutorizacaoRenovacao(t)
+  if(!r.data.ativa){
+   const atual=await repo.buscarUnico({where:{contratoId:id}})
+   if(!atual)return falhar(409,'Renovação não autorizada')
+   const a=await repo.atualizar({where:{contratoId:id},data:{revogadaEm:new Date()}})
+   await auditar(t,req.identidade!.id,'REVOGAR_RENOVACAO','contrato_plano',id);return a
+  }
+  if(c.modalidade!=='MENSALIDADE')return falhar(400,'Renovação automática disponível apenas para mensalidades')
+  const d={autorizadaPor:req.identidade!.id,autorizadaEm:new Date(),revogadaEm:null,referencia:r.data.referencia!}
+  const a=await repo.criarOuAtualizar({where:{contratoId:id},create:{contratoId:id,...d},update:d})
+  await auditar(t,req.identidade!.id,'AUTORIZAR_RENOVACAO','contrato_plano',id);return a
+ })}}catch(e){return tratar(e)}
+}
+export async function processarRenovacoes(agora=hoje()){
+ const pendentes=await repositorioAutorizacaoRenovacao().listar({where:{revogadaEm:null,contrato:{fimEm:{lt:agora},renovacao:null}},select:{contratoId:true}})
+ let geradas=0,pendencias=0
+ for(const item of pendentes){
+  const resultado=await transacao(async t=>{
+   const a=await repositorioAutorizacaoRenovacao(t).buscarUnico({where:{contratoId:item.contratoId}})
+   const c=await repositorioContratoPlano(t).buscarUnico({where:{id:item.contratoId},include:{...incluirContrato,cobrancas:{include:{recebimentos:true},orderBy:{parcela:'asc'}}}})
+   if(!a||a.revogadaEm||!c||c.renovacao||c.fimEm>=agora)return false
+   const [plano,paciente,autor]=await Promise.all([repositorioPlanoTratamento(t).buscarUnico({where:{id:c.planoId},include:{servico:true}}),repositorioPaciente(t).buscarUnico({where:{id:c.pacienteId}}),repositorioUsuario(t).buscarUnico({where:{id:a.autorizadaPor}})])
+   if(c.modalidade!=='MENSALIDADE'||!plano?.ativo||!plano.servico.ativo||plano.servicoId!==c.servicoId||!paciente?.ativo||!autor?.ativo||autor.perfil!=='ADMINISTRADOR'||c.cobrancas.some(b=>b.situacao==='CANCELADA'||b.situacao==='ESTORNADA'||cobrancaComSaldo(b).saldoCentavos!==0))return false
+   const ids=c.profissionais.map(p=>p.profissionalId)
+   const ativos=await repositorioProfissional(t).listar({where:{id:{in:ids},ativo:true,servicos:{some:{servicoId:c.servicoId}}},select:{id:true}})
+   if(ativos.length!==ids.length)return false
+   const inicio=somarDias(c.fimEm,1),duracao=Math.round((c.fimEm.getTime()-c.inicioEm.getTime())/86400000)+1
+   // Não acumula retroativamente meses perdidos. Requer análise manual.
+   if(inicio.getTime()!==agora.getTime())return false
+   const fim=somarDias(inicio,duracao-1),n=c.quantidadeParcelas,base=Math.floor(c.valorFinalCentavos/n),resto=c.valorFinalCentavos%n
+   if(await repositorioContratoPlano(t).contar({where:{id:{not:c.id},pacienteId:c.pacienteId,servicoId:c.servicoId,inicioEm:{lte:fim},fimEm:{gte:inicio}}}))return false
+   const novo=await repositorioContratoPlano(t).criar({data:{chaveOperacao:randomUUID(),pacienteId:c.pacienteId,planoId:c.planoId,parceriaId:c.parceriaId,renovacaoDeId:c.id,nomePlano:c.nomePlano,servicoId:c.servicoId,modalidade:c.modalidade,sessoesContratadas:c.sessoesContratadas,valorOriginalCentavos:c.valorOriginalCentavos,descontoPontosBase:c.descontoPontosBase,valorFinalCentavos:c.valorFinalCentavos,quantidadeParcelas:n,inicioEm:inicio,fimEm:fim,profissionais:{create:ids.map(profissionalId=>({profissionalId}))},cobrancas:{create:Array.from({length:n},(_,i)=>({pacienteId:c.pacienteId,descricao:c.nomePlano+' - parcela '+(i+1)+'/'+n,parcela:i+1,valorCentavos:base+(i<resto?1:0),vencimentoEm:mes(inicio,i)}))}}})
+   await repositorioAutorizacaoRenovacao(t).criar({data:{contratoId:novo.id,autorizadaPor:a.autorizadaPor,autorizadaEm:a.autorizadaEm,referencia:a.referencia}})
+   await auditar(t,a.autorizadaPor,'RENOVAR_AUTOMATICAMENTE','contrato_plano',novo.id)
+   return true
+  })
+  if(resultado)geradas++;else pendencias++
+ }
+ return {geradas,pendencias}
+}
+export async function executarRenovacoes(){return {dados:await processarRenovacoes()}}

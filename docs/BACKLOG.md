@@ -18,3 +18,19 @@ A issue #28 presume Oracle Cloud, mas a hospedagem segue indefinida; revisar seu
 
 - FS02: homologar critérios do relatório financeiro e verificar PDF com dados sintéticos em PostgreSQL descartável; ampliar relatórios somente conforme escopo aprovado.
 - Implantação: configurar supervisor/reinício automático, health check de /api/v1/saude, alertas e observabilidade da API e PostgreSQL no provedor escolhido; ensaiar indisponibilidade e recuperação antes da produção.
+
+
+## Pendências após complementação de 14/12/2026
+- Validar modelo pélvico, critérios de acompanhamento e contagem única de sessões com a clínica; anexos ainda requerem política de retenção, inspeção de malware, backups e validação operacional.
+- Agenda: validar conflitos de expediente alterado com atendimentos já agendados, edição de salas e cancelamento de série em lote. Cadastro: gestão integral de usuários, recuperação administrativa de senha e troca inicial.
+- Planos: divisão entre duas profissionais, renovação autorizada e fluxo Pilates. Financeiro: contas a pagar com vencimentos, despesas recorrentes, registro e anexos de notas externas, validação contábil e política de comissões/estornos.
+- Relatórios: DRE, balanço, margem e ponto de equilíbrio exigem regras e classificações contábeis ainda não validadas; custo cadastrado não constitui custo histórico de atendimento.
+- WhatsApp: integração real com provedor autorizado, agendamento de disparos, envio de pré-consulta na primeira consulta, confirmação pública, aniversários e pesquisa. Implantação: migração mediante amostra autorizada, infraestrutura, backups, restauração, treinamento e homologação.
+
+
+### Comunicação automática — 14/12/2026
+Comunicação: validar API real e credenciais da ETH/provedor, confirmação pública, envio automático de pré-consulta, confirmação de entrega, tratamento de respostas e reconciliação de tentativas incertas. Homologar antes de ativar envio.
+
+
+### Financeiro e planos — 14/12/2026
+Financeiro/planos: homologar novos fluxos no navegador e no PostgreSQL; confirmar política de renovação (somente mensalidades quitadas, dia de início do ciclo, valores anteriores, sem sobreposição), referências de consentimento, divisão de repasses entre profissionais se necessária, recorrência limitada a 24 meses, nota única por despesa, proteção de arquivos e ativação do worker somente após validação. Restam relatórios gerenciais contábeis, automações externas, usuários, agenda em lote e implantação.

@@ -9,10 +9,14 @@ const tipos=[
   {id:'CONFIRMACAO_AGENDA',nome:'Confirmação de atendimento',dias:2,mensagem:'Olá, {nome}! Aqui é do {clinica}. Podemos confirmar seu compromisso de {data}, às {hora}?'},
   {id:'LEMBRETE_AGENDA',nome:'Lembrete de atendimento',dias:1,mensagem:'Olá, {nome}! Lembramos do seu compromisso de {data}, às {hora}, no {clinica}.'},
   {id:'COBRANCA',nome:'Lembrete de vencimento',dias:1,mensagem:'Olá, {nome}! Aqui é do {clinica}. Temos um lembrete administrativo para {data}. Entre em contato se precisar de ajuda.'},
-  {id:'RENOVACAO',nome:'Lembrete de renovação',dias:7,mensagem:'Olá, {nome}! Aqui é do {clinica}. Podemos conversar sobre a renovação prevista para {data}?'},
+  {id:'RENOVACAO',nome:'Lembrete de renovação',dias:15,mensagem:'Olá, {nome}! Aqui é do {clinica}. Podemos conversar sobre a renovação prevista para {data}?'},
+  {id:'ANIVERSARIO',nome:'Mensagem de aniversário',dias:0,mensagem:'Olá, {nome}! A equipe do {clinica} deseja um feliz aniversário e um ótimo dia!'},
+  {id:'SATISFACAO',nome:'Pesquisa de satisfação',dias:1,mensagem:'Olá, {nome}! Aqui é do {clinica}. Como foi sua experiência com nosso atendimento? Sua opinião é importante para nós.'},
 ]
-type Regra={tipo:string;ativa:boolean;antecedenciaDias:number;mensagem:string}
-type Item={id:string;tipo:string;paciente:{nomeCompleto:string};referenciaData:string;situacao:string;criadaEm:string;enviadaEm:string|null;canceladaEm:string|null}
+const estados:Record<string,string>={PENDENTE:'Pendente',ENVIADA_MANUALMENTE:'Envio manual registrado',EM_ENVIO:'Processando',ACEITA_PROVEDOR:'Aceita pelo provedor',REVISAO_NECESSARIA:'Conferir no provedor',CANCELADA:'Cancelada'}
+type Regra={tipo:string;ativa:boolean;envioAutomatico:boolean;antecedenciaDias:number;mensagem:string}
+type Automacao={modo:'manual'|'fila'|'envio';provedorConfigurado:boolean;envioHabilitado:boolean}
+type Item={motivoRevisao:string|null;idProvedor:string|null;tentativaEm:string|null;id:string;tipo:string;paciente:{nomeCompleto:string};referenciaData:string;situacao:string;criadaEm:string;enviadaEm:string|null;canceladaEm:string|null}
 type Preparada={telefone:string;mensagem:string}
 const campo = 'm-input mt-1 w-full'
 const botao = 'm-btn primary'
@@ -27,6 +31,7 @@ export default function Comunicacao(){
   const [aba,setAba]=useState('fila')
   const perfil=usePerfilSessao()
   const [regras,setRegras]=useState<Regra[]>([])
+  const [automacao,setAutomacao]=useState<Automacao|null>(null)
   const [fila,setFila]=useState<Item[]>([])
   const [situacao,setSituacao]=useState('PENDENTE')
   const [pagina,setPagina]=useState(1)
@@ -42,7 +47,8 @@ export default function Comunicacao(){
   async function carregarRegras(){setRegras((await api<{dados:Regra[]}>('comunicacao/regras')).dados)}
   useEffect(()=>{
     if(perfil==='ADMINISTRADOR'||perfil==='RECEPCAO')carregar().catch(e=>setErro(falha(e)))
-  },[])
+    if(perfil==='ADMINISTRADOR')api<{dados:Automacao}>('comunicacao/automacao').then(r=>setAutomacao(r.dados)).catch(e=>setErro(falha(e)))
+  },[perfil])
   useEffect(()=>{if(aba==='regras'&&perfil==='ADMINISTRADOR')carregarRegras().catch(e=>setErro(falha(e)))},[aba,perfil])
   async function executar(fn:()=>Promise<unknown>,mensagem:string){
     setOcupado(true);setErro('');setAviso('')
@@ -58,7 +64,7 @@ export default function Comunicacao(){
   }
   async function salvar(e:FormEvent<HTMLFormElement>,tipo:string){
     e.preventDefault();const f=new FormData(e.currentTarget)
-    await executar(async()=>{await api('comunicacao/regras/'+tipo,'PATCH',{ativa:f.get('ativa')==='on',antecedenciaDias:Number(f.get('dias')),mensagem:String(f.get('mensagem'))});await carregarRegras()},'Regra salva.')
+    await executar(async()=>{await api('comunicacao/regras/'+tipo,'PATCH',{ativa:f.get('ativa')==='on',envioAutomatico:f.get('ativa')==='on'&&f.get('automatico')==='on',antecedenciaDias:tipo==='ANIVERSARIO'?0:Number(f.get('dias')),mensagem:String(f.get('mensagem'))});await carregarRegras()},'Regra salva.')
   }
   async function preparar(id:string){
     setOcupado(true);setErro('');setPreparada(null)
@@ -67,19 +73,20 @@ export default function Comunicacao(){
     finally{setOcupado(false)}
   }
   return <div className="m-modulo space-y-5">
-    <SectionHeader eyebrow="COMUNICAÇÃO" title="Comunicação" description="Regras e fila de mensagens para WhatsApp."/>
+    <SectionHeader eyebrow="COMUNICAÇÃO" title="Comunicação" description="Automatize lembretes e acompanhe o histórico de comunicação."/>
+    {perfil==='ADMINISTRADOR'&&automacao&&<section className="m-card"><div className="m-card-head"><div><h2>Automação de WhatsApp</h2><p>{automacao.envioHabilitado?'Envio habilitado no servidor. Apenas regras autorizadas para envio automático serão processadas.':automacao.modo==='fila'?'Fila gerada automaticamente a cada minuto. Envio externo desativado.':'Envio automático desativado no servidor. Você pode preparar e enviar manualmente.'}</p></div><Badge tone={automacao.envioHabilitado?'green':'amber'}>{automacao.envioHabilitado?'Envio habilitado':automacao.modo==='fila'?'Fila automática':'Modo manual'}</Badge></div><p className="text-sm ux-secundario">{automacao.provedorConfigurado?'Adaptador configurado; aceite não comprova entrega ao destinatário.':'A conexão HTTPS com o provedor de WhatsApp precisa ser configurada no servidor para disparar mensagens reais.'}</p></section>}
     {erro&&<p role="alert" className="rounded-lg bg-white p-3 ux-erro">{erro}</p>}{aviso&&<p role="status" className="rounded-lg bg-white p-3 ux-sucesso">{aviso}</p>}
     {perfil==='ADMINISTRADOR'&&<nav className="m-segmented m-subtabs" aria-label="Seções de comunicação"><button aria-pressed={aba==='fila'} className={aba==='fila'?'active':''} onClick={()=>{setAba('fila');setPreparada(null)}}>Fila de mensagens</button><button aria-pressed={aba==='regras'} className={aba==='regras'?'active':''} onClick={()=>{setAba('regras');setPreparada(null)}}>Regras e mensagens</button></nav>}
     {aba==='fila'&&['ADMINISTRADOR','RECEPCAO'].includes(perfil)&&<section className="space-y-4 m-card">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Fila de mensagens</h2><button className={botao} disabled={ocupado} onClick={gerar}>Gerar pendências</button></div>
-      <p className="text-sm ux-secundario">Somente pacientes que autorizaram contato por WhatsApp. A geração é automática por regras, mas o envio é manual e deve ser confirmado pelo operador. Não há confirmação de entrega do WhatsApp.</p>
-      <select aria-label="Situação da fila" className="m-input m-compact-select" value={situacao} onChange={e=>{setSituacao(e.target.value);setPreparada(null);carregar(e.target.value,1).catch(e=>setErro(falha(e)))}}><option value="PENDENTE">Pendentes</option><option value="ENVIADA_MANUALMENTE">Envios registrados</option><option value="CANCELADA">Canceladas</option></select>
-      <Table rows={fila} externa columns={[{label:'Paciente',cell:m=><strong>{m.paciente.nomeCompleto}</strong>},{label:'Mensagem',cell:m=><div className="m-two-line"><strong>{tipos.find(t=>t.id===m.tipo)?.nome}</strong><small>{formatar(m.referenciaData)}</small></div>},{label:'Situação',cell:m=><Badge tone={m.situacao==='PENDENTE'?'amber':m.situacao==='ENVIADA_MANUALMENTE'?'green':'neutral'}>{m.situacao==='PENDENTE'?'Pendente':m.situacao==='ENVIADA_MANUALMENTE'?'Envio registrado':'Cancelada'}</Badge>}]} actions={m=>m.situacao==='PENDENTE'&&<><button className="m-btn primary m-fin-small" disabled={ocupado} onClick={()=>preparar(m.id)}>Preparar</button><button className="m-btn secondary m-fin-small" disabled={ocupado} onClick={()=>{if(window.confirm('Cancelar esta pendência?'))void executar(async()=>{await api('comunicacao/fila/'+m.id+'/cancelar','PATCH',{});setPreparada(null)},'Pendência cancelada.')}}>Cancelar</button></>}/>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Fila de mensagens</h2><div className="flex flex-wrap gap-2"><button className={secundario} disabled={ocupado} onClick={()=>carregar().catch(e=>setErro(falha(e)))}>Atualizar fila</button><button className={botao} disabled={ocupado} onClick={gerar}>Gerar pendências</button></div></div>
+      <p className="text-sm ux-secundario">Somente pacientes com autorização de contato vigente. Mensagens automáticas têm controle de duplicidade. Aceite do provedor não comprova entrega. Tentativas incertas exigem conferência manual, sem reenvio automático.</p>
+      <select aria-label="Situação da fila" className="m-input m-compact-select" value={situacao} onChange={e=>{setSituacao(e.target.value);setPreparada(null);carregar(e.target.value,1).catch(e=>setErro(falha(e)))}}><option value="PENDENTE">Pendentes</option><option value="ENVIADA_MANUALMENTE">Envios manuais</option><option value="ACEITA_PROVEDOR">Aceitas pelo provedor</option><option value="EM_ENVIO">Processando</option><option value="REVISAO_NECESSARIA">Revisão necessária</option><option value="CANCELADA">Canceladas</option></select>
+      <Table rows={fila} externa columns={[{label:'Paciente',cell:m=><strong>{m.paciente.nomeCompleto}</strong>},{label:'Mensagem',cell:m=><div className="m-two-line"><strong>{tipos.find(t=>t.id===m.tipo)?.nome}</strong><small>{formatar(m.referenciaData)}</small>{m.motivoRevisao&&<small>{m.motivoRevisao}</small>}{m.idProvedor&&<small>Ref. do provedor: {m.idProvedor}</small>}</div>},{label:'Situação',cell:m=><Badge tone={['PENDENTE','REVISAO_NECESSARIA','EM_ENVIO'].includes(m.situacao)?'amber':['ENVIADA_MANUALMENTE','ACEITA_PROVEDOR'].includes(m.situacao)?'green':'neutral'}>{estados[m.situacao]??m.situacao}</Badge>}]} actions={m=>m.situacao==='PENDENTE'&&<><button className="m-btn primary m-fin-small" disabled={ocupado} onClick={()=>preparar(m.id)}>Preparar</button><button className="m-btn secondary m-fin-small" disabled={ocupado} onClick={()=>{if(window.confirm('Cancelar esta pendência?'))void executar(async()=>{await api('comunicacao/fila/'+m.id+'/cancelar','PATCH',{});setPreparada(null)},'Pendência cancelada.')}}>Cancelar</button></>}/>
       {preparada&&<Dialog title="Conferir mensagem" subtitle="Envio manual pelo WhatsApp" onClose={()=>setPreparada(null)} footer={<><button className={secundario} onClick={()=>setPreparada(null)}>Fechar</button><button className={botao} disabled={ocupado} onClick={()=>{if(window.confirm('Você conferiu o destinatário e enviou manualmente esta mensagem?'))void executar(async()=>{await api('comunicacao/fila/'+preparada.id+'/enviada','PATCH',{});setPreparada(null)},'Envio manual registrado.')}}>Registrar envio</button></>}><div className="m-message-preview"><strong>Destinatário +{preparada.dados.telefone}</strong><p>{preparada.dados.mensagem}</p><a href={'https://wa.me/'+preparada.dados.telefone+'?text='+encodeURIComponent(preparada.dados.mensagem)} target="_blank" rel="noopener noreferrer" className={botao}><MessageCircle size={17}/> Abrir WhatsApp</a>{erro&&<ErrorNote message={erro}/>}</div></Dialog>}
       <div className="flex gap-3"><button className={secundario} disabled={pagina<=1} onClick={()=>carregar(situacao,pagina-1).catch(e=>setErro(falha(e)))}>Anterior</button><button className={secundario} disabled={pagina*50>=total} onClick={()=>carregar(situacao,pagina+1).catch(e=>setErro(falha(e)))}>Próxima</button></div>
     </section>}
     {perfil==='ADMINISTRADOR'&&aba==='regras'&&<section className="space-y-4 m-card"><h2 className="text-xl font-semibold">Regras de comunicação</h2><p className="text-sm ux-secundario">Configure e habilite cada regra. Não inclua diagnósticos, prontuários, valores ou outras informações sensíveis nas mensagens. Variáveis: <code>{'{nome}, {data}, {hora}, {clinica}'}</code>.</p>
-      {tipos.map(t=>{const r=regras.find(x=>x.tipo===t.id);return <form key={t.id+String(r?.ativa)+r?.mensagem} className="m-rule-card space-y-3" onSubmit={e=>salvar(e,t.id)}><div className="m-card-head"><div><h3>{t.nome}</h3><p>Personalize o lembrete.</p></div><Badge tone={r?.ativa?"green":"neutral"}>{r?.ativa?"Ativa":"Inativa"}</Badge></div><label className="flex gap-2 text-sm"><input type="checkbox" name="ativa" defaultChecked={r?.ativa??false}/>Habilitar geração de pendências</label><label className="block text-sm">Antecedência em dias<input name="dias" type="number" min={0} max={30} required className={campo} defaultValue={r?.antecedenciaDias??t.dias}/></label><label className="block text-sm">Mensagem<textarea name="mensagem" rows={3} minLength={5} maxLength={600} required className={campo} defaultValue={r?.mensagem??t.mensagem}/></label><button className={botao} disabled={ocupado}>Salvar regra</button></form>})}
+      {tipos.map(t=>{const r=regras.find(x=>x.tipo===t.id);return <form key={t.id+String(r?.ativa)+String(r?.envioAutomatico)+r?.mensagem} className="m-rule-card space-y-3" onSubmit={e=>salvar(e,t.id)}><div className="m-card-head"><div><h3>{t.nome}</h3><p>{t.id==='SATISFACAO'?'Mensagem após atendimento concluído; resposta pelo WhatsApp.':t.id==='ANIVERSARIO'?'Mensagem na data do aniversário.':'Personalize o lembrete.'}</p></div><Badge tone={r?.ativa?"green":"neutral"}>{r?.ativa?"Ativa":"Inativa"}</Badge></div><label className="flex gap-2 text-sm"><input type="checkbox" name="ativa" defaultChecked={r?.ativa??false}/>Habilitar geração de pendências</label><label className="flex gap-2 text-sm"><input type="checkbox" name="automatico" defaultChecked={r?.envioAutomatico??false}/> Autorizar envio automático desta regra quando o provedor estiver habilitado</label>{t.id!=='ANIVERSARIO'&&<label className="block text-sm">{t.id==='SATISFACAO'?'Dias após atendimento concluído':'Antecedência em dias'}<input name="dias" type="number" min={0} max={30} required className={campo} defaultValue={r?.antecedenciaDias??t.dias}/></label>}<label className="block text-sm">Mensagem<textarea name="mensagem" rows={3} minLength={5} maxLength={600} required className={campo} defaultValue={r?.mensagem??t.mensagem}/></label><button className={botao} disabled={ocupado}>Salvar regra</button></form>})}
     </section>}
     {perfil==='FISIOTERAPEUTA'&&<p>Área reservada à equipe administrativa.</p>}
     {!perfil&&!erro&&<p>Verificando sessão...</p>}

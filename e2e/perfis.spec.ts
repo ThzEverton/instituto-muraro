@@ -29,6 +29,7 @@ test('administrador acessa painel, financeiro e relatório em PDF', async ({ pag
   await page.getByRole('link', { name: 'Prontuários e acessos' }).click()
   await expect(page.getByRole('heading', { name: 'Prontuários e acessos clínicos' })).toBeVisible()
   await page.getByRole('button', { name: paciente, exact: true }).click()
+  await page.getByRole('button', { name: /Pré-consulta/ }).click()
   await expect(page.getByRole('heading', { name: 'Formulários de pré-consulta' })).toBeVisible()
   await expect(page.locator('details').filter({ hasText: modeloRespondido }).first()).toBeVisible()
   await page.getByRole('tab', { name: 'Gerenciar acessos' }).click()
@@ -38,14 +39,16 @@ test('administrador acessa painel, financeiro e relatório em PDF', async ({ pag
 test('fisioterapeuta consulta resposta apenas no prontuário vinculado', async ({ page }) => {
   test.skip(!fisioEmail || !fisioSenha, 'Informe credenciais de teste por variáveis de ambiente')
   await entrar(page, fisioEmail!, fisioSenha!)
-  await expect(page).toHaveURL(/\/sistema\/prontuario/)
+  await expect(page).toHaveURL(/\/sistema\/minha-agenda/)
+  await page.getByRole('link', { name: 'Prontuário e avaliações' }).click()
   await page.getByRole('button', { name: paciente, exact: true }).click()
+  await page.getByRole('button', { name: /Pré-consulta/ }).click()
   await expect(page.getByRole('heading', { name: 'Formulários de pré-consulta' })).toBeVisible()
   await page.locator('details').filter({ hasText: modeloRespondido }).first().locator('summary').click()
   await expect(page.getByText(respostaRespondida)).toBeVisible()
   await page.screenshot({ path: 'test-results/fisio-prontuario.png', fullPage: true })
   await page.goto('/sistema/financeiro')
-  await expect(page).toHaveURL(/\/sistema\/prontuario/)
+  await expect(page).toHaveURL(/\/sistema\/minha-agenda/)
 })
 
 test('paciente vê questionário individual pendente', async ({ page }) => {

@@ -5,6 +5,7 @@ const camposAgendamento = z.object({
   profissionalId: z.string().min(1),
   servicoId: z.string().min(1),
   salaId: z.string().min(1).nullable().optional(),
+  localAtendimento: z.enum(['CLINICA','PILATES','DOMICILIO']).nullable().optional(),
   inicioEm: z.iso.datetime({ offset: true }),
   fimEm: z.iso.datetime({ offset: true }),
 }).strict()
@@ -99,3 +100,5 @@ export function inicioDiaLocal(dia: string) {
 export function diaSeguinte(dia: string) {
   return new Date(Date.parse(dia) + 86400000).toISOString().slice(0, 10)
 }
+
+export const consultaMinhaAgenda = z.object({ inicio:z.iso.date(), fim:z.iso.date() }).strict().refine(d=>{const dias=(Date.parse(d.fim)-Date.parse(d.inicio))/86400000;return dias>=0&&dias<=41},'Período de até 42 dias')

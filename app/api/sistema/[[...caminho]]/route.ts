@@ -4,13 +4,16 @@ import { consultarApiInterna } from '@/lib/api-interna'
 
 function rotaPermitida(caminho: string, metodo: string): boolean {
   if (/^financeiro\/(parcerias|taxas|planos|contratos|cobrancas|despesas|comissoes)$/.test(caminho)) return metodo === 'GET' || metodo === 'POST'
+  if (/^financeiro\/despesas\/[^/]+\/nota$/.test(caminho)) return metodo === 'GET' || metodo === 'POST'
+  if (/^financeiro\/(despesas\/[^/]+\/pagar|contratos\/[^/]+\/renovacao)$/.test(caminho)) return metodo === 'PATCH'
+  if (caminho === 'financeiro/renovacoes/processar') return metodo === 'POST'
   if (caminho === 'financeiro/consumos') return metodo === 'POST'
   if (caminho === 'financeiro/relatorio' || caminho === 'financeiro/relatorio/pdf') return metodo === 'GET'
   if (/^financeiro\/(parcerias|planos)\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
   if (/^financeiro\/cobrancas\/[^/]+\/recebimentos$/.test(caminho)) return metodo === 'POST'
   if (/^financeiro\/(cobrancas\/[^/]+\/cancelar|recebimentos\/[^/]+\/estornar|despesas\/[^/]+\/estornar|comissoes\/[^/]+\/pagar)$/.test(caminho)) return metodo === 'PATCH'
   if (caminho === 'configuracao') return metodo === 'GET' || metodo === 'PATCH'
-  if (caminho === 'comunicacao/regras' || caminho === 'comunicacao/fila') return metodo === 'GET'
+  if (caminho === 'comunicacao/regras' || caminho === 'comunicacao/fila' || caminho === 'comunicacao/automacao') return metodo === 'GET'
   if (caminho === 'comunicacao/gerar' || /^comunicacao\/fila\/[^/]+\/preparar$/.test(caminho)) return metodo === 'POST'
   if (/^comunicacao\/(regras\/[^/]+|pacientes\/[^/]+\/autorizacao|fila\/[^/]+\/(enviada|cancelar))$/.test(caminho)) return metodo === 'PATCH'
   if (caminho === 'painel/resumo') return metodo === 'GET'
@@ -20,8 +23,12 @@ function rotaPermitida(caminho: string, metodo: string): boolean {
   if (/^formularios\/(modelos|links)\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
   if (/^formularios\/modelos\/[^/]+\/(publicar|versao)$/.test(caminho)) return metodo === 'POST'
   if (caminho === 'autenticacao/sessao') return metodo === 'GET'
-  if (caminho === 'clinica/contas' || caminho === 'clinica/vinculos') return metodo === 'GET' || metodo === 'POST'
+  if (caminho === 'clinica/contas' || caminho === 'clinica/vinculos' || caminho === 'clinica/acessos-servicos') return metodo === 'GET' || metodo === 'POST'
   if (caminho === 'clinica/associacoes') return metodo === 'POST'
+  if (/^clinica\/pacientes\/[^/]+\/prontuario\/pdf$/.test(caminho)) return metodo === 'GET'
+  if (/^clinica\/pacientes\/[^/]+\/anexos$/.test(caminho)) return metodo === 'GET' || metodo === 'POST'
+  if (/^clinica\/pacientes\/[^/]+\/anexos\/[^/]+$/.test(caminho)) return metodo === 'GET'
+  if (caminho === 'clinica/minha-agenda') return metodo === 'GET'
   if (caminho === 'clinica/pacientes') return metodo === 'GET'
   if (/^clinica\/pacientes\/[^/]+\/prontuario$/.test(caminho)) return metodo === 'GET' || metodo === 'POST'
   if (/^clinica\/pacientes\/[^/]+\/prontuario\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
@@ -72,10 +79,10 @@ async function encaminhar(requisicao: NextRequest, contexto: { params: Promise<{
     if (respostaApi.status === 503 && caminho !== 'saude') {
       return NextResponse.json({ erro: 'Serviço temporariamente indisponível. Tente novamente.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
     }
-    if (caminho === 'financeiro/relatorio/pdf' && respostaApi.ok) {
+    if ((caminho === 'financeiro/relatorio/pdf' || /^clinica\/pacientes\/[^/]+\/prontuario\/pdf$/.test(caminho)) && respostaApi.ok) {
       const resposta = new NextResponse(await respostaApi.arrayBuffer(), { status: respostaApi.status })
       resposta.headers.set('Content-Type', 'application/pdf')
-      resposta.headers.set('Content-Disposition', respostaApi.headers.get('Content-Disposition') ?? 'attachment; filename="relatorio-financeiro.pdf"')
+      resposta.headers.set('Content-Disposition', respostaApi.headers.get('Content-Disposition') ?? 'attachment; filename="relatorio.pdf"')
       resposta.headers.set('Cache-Control', 'no-store')
       return resposta
     }

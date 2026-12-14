@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, useRef, type FormEvent } fro
 import Link from 'next/link'
 import { CalendarDays, ClipboardList, Plus, LockKeyhole, X, Edit3, Check } from 'lucide-react'
 import { SectionHeader, Table, Badge, stateTone, Empty, PillButton, ErrorNote, Dialog } from '@/components/physio/ui'
+import { StatusPreConsulta, rotuloPreConsulta, marcaPreConsulta, type PreConsultaStatus } from '@/components/physio/pre-consulta-status'
 import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
@@ -15,8 +16,9 @@ type Paciente = { id: string; nomeCompleto: string; ativo: boolean }
 type Profissional = { id: string; nome: string; ativo: boolean; corAgenda: string | null }
 type Servico = { id: string; nome: string; duracaoMinutos: number; ativo: boolean; profissionais: { profissionalId: string }[] }
 type Agendamento = {
+  preConsulta?:PreConsultaStatus;
   id: string; pacienteId: string; profissionalId: string; servicoId: string;
-  inicioEm: string; fimEm: string; situacao: string; salaId?: string | null; serieId?: string | null;
+  inicioEm: string; fimEm: string; situacao: string; salaId?: string | null; serieId?: string | null; localAtendimento?: string|null;
 }
 type Ausencia = { id: string; profissionalId: string | null; dataInicio: string; dataFim: string; motivo: string }
 type Bloqueio = { id: string; profissionalId: string; inicioEm: string; fimEm: string; tipo: string }
@@ -54,6 +56,7 @@ export default function Agenda() {
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>([])
   const [salas, setSalas] = useState<Sala[]>([])
   const [salaId, setSalaId] = useState('')
+  const [localAtendimento,setLocalAtendimento]=useState('CLINICA')
   const [quantidade, setQuantidade] = useState(1)
   const [intervaloSemanas, setIntervaloSemanas] = useState(1)
   const [salaAberta, setSalaAberta] = useState(false)
@@ -105,12 +108,20 @@ export default function Agenda() {
   }, [carregarCadastros])
   useEffect(() => { if (intervalo) carregarAgenda(intervalo).catch((falha) => setErro(falha.message)) }, [intervalo, filtroProfissional, carregarAgenda])
 
+  useEffect(()=>{
+    if(!intervalo||!['ADMINISTRADOR','RECEPCAO'].includes(perfil))return
+    const atualizar=()=>{if(!document.hidden)void carregarAgenda(intervalo).catch(e=>setErro(e.message))}
+    window.addEventListener('focus',atualizar)
+    const timer=window.setInterval(atualizar,60000)
+    return()=>{window.removeEventListener('focus',atualizar);window.clearInterval(timer)}
+  },[intervalo,perfil,carregarAgenda])
+
   const eventos = useMemo(() => [...agendamentos.filter((item) => item.situacao !== 'CANCELADO').map((item) => ({
     id: item.id,
-    title: `${pacientes.find((paciente) => paciente.id === item.pacienteId)?.nomeCompleto ?? 'Paciente'} · ${servicos.find((servico) => servico.id === item.servicoId)?.nome ?? 'Serviço'}`,
+    title: `${marcaPreConsulta(item.preConsulta)?marcaPreConsulta(item.preConsulta)+" ":""}${pacientes.find((paciente) => paciente.id === item.pacienteId)?.nomeCompleto ?? 'Paciente'} · ${servicos.find((servico) => servico.id === item.servicoId)?.nome ?? 'Serviço'}`,
     start: item.inicioEm, end: item.fimEm,
     backgroundColor: profissionais.find((profissional) => profissional.id === item.profissionalId)?.corAgenda ?? '#2b668f',
-    extendedProps: { situacao: item.situacao },
+    extendedProps: { situacao: item.situacao, preConsulta: item.preConsulta },
   })), ...bloqueios.map((item) => ({
     id: 'bloqueio:' + item.id, title: 'Bloqueado: ' + item.tipo,
     start: item.inicioEm, end: item.fimEm, backgroundColor: '#64748b',
@@ -126,7 +137,7 @@ export default function Agenda() {
     setIntervalo(atual=>{const inicio=dados.start.toISOString(),fim=dados.end.toISOString();return atual?.inicio===inicio&&atual.fim===fim?atual:{inicio,fim}})
   }
   function selecionar(dados: DateSelectArg) {
-    setSalaId(''); setQuantidade(1); setIntervaloSemanas(1)
+    setSalaId('');setLocalAtendimento('CLINICA'); setQuantidade(1); setIntervaloSemanas(1)
     setDisponibilidade(null)
     setSelecionado(null)
     setFormulario({
@@ -148,7 +159,7 @@ export default function Agenda() {
     }
     const agendamento = agendamentos.find((item) => item.id === dados.event.id)
     if (!agendamento) return
-    setSalaId(agendamento.salaId ?? ''); setQuantidade(1); setIntervaloSemanas(1)
+    setSalaId(agendamento.salaId ?? '');setLocalAtendimento(agendamento.localAtendimento??''); setQuantidade(1); setIntervaloSemanas(1)
     setSelecionado(agendamento)
     setFormulario({
       pacienteId: agendamento.pacienteId, profissionalId: agendamento.profissionalId,
@@ -235,7 +246,7 @@ export default function Agenda() {
         method: selecionado ? 'PATCH' : 'POST',
         body: JSON.stringify({
           pacienteId: formulario.pacienteId, profissionalId: formulario.profissionalId,
-          servicoId: formulario.servicoId, inicioEm: inicio.toISOString(), fimEm: fim.toISOString(), salaId: salaId || null,
+          servicoId: formulario.servicoId, inicioEm: inicio.toISOString(), fimEm: fim.toISOString(), salaId: localAtendimento==='DOMICILIO'?null:salaId||null, localAtendimento:localAtendimento||null,
           ...(!selecionado && quantidade > 1 ? { quantidade, intervaloSemanas } : {}),
         }),
       })
@@ -256,12 +267,12 @@ export default function Agenda() {
   const servicosDisponiveis = servicos.filter((servico) => (servico.ativo&&servico.profissionais.some((vinculo) => vinculo.profissionalId === formulario.profissionalId))||servico.id===selecionado?.servicoId)
   const status:Record<string,string>={AGENDADO:'Agendado',AGUARDANDO_CONFIRMACAO:'Aguardando confirmação',CONFIRMADO:'Confirmado',EM_ATENDIMENTO:'Em atendimento',CONCLUIDO:'Concluído',NAO_COMPARECEU:'Não compareceu',CANCELADO:'Cancelado'}
   const abrirNovo=()=>{
-    setSelecionado(null);setSalaId('');setQuantidade(1);setIntervaloSemanas(1);setDisponibilidade(null)
+    setSelecionado(null);setSalaId('');setLocalAtendimento('CLINICA');setQuantidade(1);setIntervaloSemanas(1);setDisponibilidade(null)
     setFormulario({pacienteId:'',profissionalId:filtroProfissional||'',servicoId:'',inicioEm:horarioLocal(new Date())})
     setErro('');setAberto(true)
   }
   const abrirAtendimento=(a:Agendamento)=>{
-    setSelecionado(a);setSalaId(a.salaId??'');setQuantidade(1);setIntervaloSemanas(1);setFormulario({pacienteId:a.pacienteId,profissionalId:a.profissionalId,servicoId:a.servicoId,inicioEm:horarioLocal(new Date(a.inicioEm))});setErro('');setAberto(true)
+    setSelecionado(a);setSalaId(a.salaId??'');setLocalAtendimento(a.localAtendimento??'');setQuantidade(1);setIntervaloSemanas(1);setFormulario({pacienteId:a.pacienteId,profissionalId:a.profissionalId,servicoId:a.servicoId,inicioEm:horarioLocal(new Date(a.inicioEm))});setErro('');setAberto(true)
   }
   return <>
     <SectionHeader eyebrow="GESTÃO DE HORÁRIOS" title="Agenda de atendimentos" description="Visualize sessões, bloqueios, horários e disponibilidade da equipe." actions={<><button className="m-btn secondary" onClick={()=>{setErro('');setFormBloqueio({profissionalId:filtroProfissional||profissionais.find(p=>p.ativo)?.id||'',inicioEm:'',fimEm:'',tipo:''});setBloqueioAberto(true)}}><LockKeyhole size={16}/> Bloquear horário</button><button className="m-btn primary" onClick={abrirNovo}><Plus size={17}/> Novo agendamento</button></>}/>
@@ -269,13 +280,14 @@ export default function Agenda() {
       <div className="m-agenda-toolbar"><div className="m-agenda-filters"><label>Fisioterapeuta <select value={filtroProfissional} onChange={e=>setFiltroProfissional(e.target.value)}><option value="">Todos os profissionais</option>{profissionais.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label></div><div className="m-view-switch"><button className={visualizacao==='calendar'?'active':''} onClick={()=>setVisualizacao('calendar')}><CalendarDays size={16}/> Calendário</button><button className={visualizacao==='list'?'active':''} onClick={()=>setVisualizacao('list')}><ClipboardList size={16}/> Lista</button></div></div>
       <div className="m-agenda-legend"><span className="m-legend-title">Cores da agenda</span>{profissionais.filter(p=>p.ativo&&(filtroProfissional?p.id===filtroProfissional:agendamentos.some(a=>a.profissionalId===p.id))).slice(0,8).map(p=><span key={p.id}><i style={{background:p.corAgenda??'#2b668f'}}/>{p.nome}</span>)}<span><i style={{background:'#64748b'}}/>Bloqueios</span><span><i style={{background:'#9f1239'}}/>Ausências</span></div>
       {erro&&!aberto&&!bloqueioAberto&&!salaAberta&&!ausenciaAberta&&<ErrorNote message={erro}/>}
-      <div className="m-cal-wrap" style={visualizacao==='list'?{display:'none'}:undefined}><FullCalendar ref={calendario} plugins={[dayGridPlugin,timeGridPlugin,interactionPlugin]} initialView="timeGridWeek" locale="pt-br" allDayText="Dia inteiro" headerToolbar={{left:'prev,next today',center:'title',right:compacto?'dayGridMonth,timeGridDay':'dayGridMonth,timeGridWeek,timeGridDay'}} buttonText={{today:'Hoje',month:'Mês',week:'Semana',day:'Dia'}} allDaySlot={true} slotMinTime="07:00:00" slotMaxTime="21:00:00" slotDuration="00:30:00" nowIndicator selectable editable={!compacto} selectMirror events={eventos} datesSet={datasAlteradas} select={selecionar} eventClick={clicarEvento} eventDrop={mover} height={compacto?650:760} scrollTime="08:00:00" dayMaxEvents={3}/></div>
+      <p className="m-pre-consulta-legenda">Pré-avaliação: ✓ respondida · ◷ aguardando resposta ou parcial · ! link indisponível</p>
+        <div className="m-cal-wrap" style={visualizacao==='list'?{display:'none'}:undefined}><FullCalendar ref={calendario} plugins={[dayGridPlugin,timeGridPlugin,interactionPlugin]} initialView="timeGridWeek" locale="pt-br" allDayText="Dia inteiro" headerToolbar={{left:'prev,next today',center:'title',right:compacto?'dayGridMonth,timeGridDay':'dayGridMonth,timeGridWeek,timeGridDay'}} buttonText={{today:'Hoje',month:'Mês',week:'Semana',day:'Dia'}} allDaySlot={true} slotMinTime="07:00:00" slotMaxTime="21:00:00" slotDuration="00:30:00" nowIndicator selectable editable={!compacto} selectMirror events={eventos} datesSet={datasAlteradas} select={selecionar} eventClick={clicarEvento} eventDidMount={arg=>{if(arg.event.extendedProps.preConsulta)arg.el.title=rotuloPreConsulta(arg.event.extendedProps.preConsulta)}} eventDrop={mover} height={compacto?650:760} scrollTime="08:00:00" dayMaxEvents={3}/></div>
       {visualizacao==='list'&&<Table<Agendamento> rows={agendamentos.filter(a=>a.situacao!=='CANCELADO')} columns={[
         {label:'Data / hora',cell:a=>new Date(a.inicioEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})},
         {label:'Paciente',cell:a=>pacientes.find(p=>p.id===a.pacienteId)?.nomeCompleto??'Paciente'},
         {label:'Fisioterapeuta',cell:a=>profissionais.find(p=>p.id===a.profissionalId)?.nome??'Profissional'},
         {label:'Serviço',cell:a=>servicos.find(p=>p.id===a.servicoId)?.nome??'Serviço'},
-        {label:'Situação',cell:a=><Badge tone={stateTone(status[a.situacao]??a.situacao)}>{status[a.situacao]??a.situacao}</Badge>}
+        {label:'Situação',cell:a=><Badge tone={stateTone(status[a.situacao]??a.situacao)}>{status[a.situacao]??a.situacao}</Badge>},{label:'Pré-avaliação',cell:a=><StatusPreConsulta status={a.preConsulta}/>}
       ]} actions={a=><PillButton title="Ver atendimento" onClick={()=>abrirAtendimento(a)}><Edit3 size={16}/></PillButton>}/>}
     </section>
     <section className="m-card m-blocks-card"><div className="m-card-head"><div><h2>Bloqueios e indisponibilidades</h2><p>Intervalos, feriados, férias e salas da equipe</p></div>{perfil==='ADMINISTRADOR'&&<div className="m-inline-actions"><button className="m-btn secondary" onClick={()=>{setNomeSala('');setCapacidadeSala(1);setErro('');setSalaAberta(true)}}>Cadastrar sala</button><button className="m-btn secondary" onClick={()=>{setErro('');setFormAusencia({profissionalId:filtroProfissional,dataInicio:'',dataFim:'',motivo:''});setAusenciaAberta(true)}}>Feriados e férias</button></div>}</div>
@@ -300,13 +312,15 @@ export default function Agenda() {
         <label className="m-field"><span className="m-field-label">Serviço</span><select required className="m-input" value={formulario.servicoId} onChange={(evento) => setFormulario((atual) => ({ ...atual, servicoId: evento.target.value }))}><option value="">Selecione</option>{servicosDisponiveis.map((servico) => <option value={servico.id} key={servico.id}>{servico.nome} · {servico.duracaoMinutos} min</option>)}</select></label>
         <label className="m-field"><span className="m-field-label">Início</span><input required type="datetime-local" className="m-input" value={formulario.inicioEm} onChange={(evento) => setFormulario((atual) => ({ ...atual, inicioEm: evento.target.value }))} /></label>
         {erro && <p role="alert" className="col-span-full text-sm ux-erro">{erro}</p>}
-        <label className="m-field"><span className="m-field-label">Sala (opcional)</span><select className="m-input" value={salaId} onChange={e => setSalaId(e.target.value)}><option value="">Sem sala definida</option>{salas.filter(s => s.ativo || s.id === salaId).map(s => <option key={s.id} value={s.id}>{s.nome} ({s.capacidade} vagas)</option>)}</select></label>
+        <label className="m-field"><span className="m-field-label">Local de atendimento</span><select className="m-input" value={localAtendimento} onChange={e=>{setLocalAtendimento(e.target.value);if(e.target.value==='DOMICILIO')setSalaId('')}}><option value="">Não informado</option><option value="CLINICA">Clínica</option><option value="PILATES">Pilates</option><option value="DOMICILIO">Domicílio</option></select></label>
+        <label className="m-field"><span className="m-field-label">Sala (opcional)</span><select className="m-input" value={salaId} disabled={localAtendimento==='DOMICILIO'} onChange={e => setSalaId(e.target.value)}><option value="">Sem sala definida</option>{salas.filter(s => s.ativo || s.id === salaId).map(s => <option key={s.id} value={s.id}>{s.nome} ({s.capacidade} vagas)</option>)}</select></label>
         {!selecionado && <div className="col-span-full m-form-grid m-agenda-recurrence"><div className="col-span-full"><h3>Recorrência</h3><p>Crie uma sessão única ou uma sequência de atendimentos.</p></div>
           <label className="m-field"><span className="m-field-label">Quantidade de sessões</span><input type="number" min={1} max={52} required className="m-input" value={quantidade} onChange={e => setQuantidade(Number(e.target.value))} /></label>
           {quantidade > 1 && <label className="m-field"><span className="m-field-label">Intervalo</span><select className="m-input" value={intervaloSemanas} onChange={e => setIntervaloSemanas(Number(e.target.value))}>{[1,2,3,4].map(n => <option key={n} value={n}>A cada {n} semana(s)</option>)}</select></label>}
         </div>}
         {quantidade > 1 && !selecionado && <p className="col-span-full text-sm ux-secundario">Todas as sessões precisam estar livres. Se houver conflito, nenhuma será criada.</p>}
         {!selecionado && disponibilidade && <p role="status" className={disponibilidade.disponivel ? 'text-sm ux-sucesso' : 'text-sm ux-erro'}>{disponibilidade.disponivel ? disponibilidade.vagasRestantes + ' vaga(s) disponível(is)' : 'Horário indisponível'}</p>}
+        {selecionado && <div className="col-span-full m-pre-consulta-panel"><strong>Pré-avaliação deste atendimento</strong><StatusPreConsulta status={agendamentos.find(a=>a.id===selecionado.id)?.preConsulta??selecionado.preConsulta} detalhes/></div>}
         {selecionado && <div className="col-span-full flex flex-wrap gap-2 border-t pt-4 text-sm">
             {perfil==='ADMINISTRADOR'&&<Link href={'/sistema/financeiro?agendamento=' + encodeURIComponent(selecionado.id) + '&paciente=' + encodeURIComponent(selecionado.pacienteId)} className="rounded-lg border ux-borda px-3 py-2">Plano e sessão</Link>}
             <Link href={'/sistema/formularios?agendamento=' + encodeURIComponent(selecionado.id)} className="rounded-lg border ux-borda px-3 py-2">Pré-consulta</Link>

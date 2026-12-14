@@ -18,3 +18,7 @@ export async function travarFormulario(conexao: Prisma.TransactionClient, chave:
 export async function travarProntuario(conexao: Prisma.TransactionClient, pacienteId: string) {
   await conexao.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('prontuario'), hashtext(${pacienteId}))::text`
 }
+
+export async function travarAcessoClinicoServico(conexao:Prisma.TransactionClient,profissionalId:string){
+ await conexao.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('acesso_clinico_servico'),hashtext(${profissionalId}))::text`
+}

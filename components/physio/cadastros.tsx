@@ -14,19 +14,19 @@ type Profissional = {
 }
 type Servico = {
   id: string; nome: string; categoria: string | null; descricao: string | null;
-  duracaoMinutos: number; valorCentavos: number; capacidade: number; ativo: boolean;
+  duracaoMinutos: number; valorCentavos: number; custoDiretoCentavos:number|null; capacidade: number; ativo: boolean;
   profissionais: { profissionalId: string }[];
 }
 type Registro = Profissional | Servico
 type Formulario = {
   nome: string; especialidade: string; crefito: string; telefone: string; email: string;
   corAgenda: string; categoria: string; descricao: string; duracaoMinutos: string;
-  valorCentavos: string; capacidade: string; vinculos: string[];
+  valorCentavos: string; custoDiretoCentavos:string; capacidade: string; vinculos: string[];
   expedientes: { diaSemana: number; inicioMinuto: number; fimMinuto: number }[];
 }
 const vazio: Formulario = {
   nome: '', especialidade: '', crefito: '', telefone: '', email: '', corAgenda: '#2b668f',
-  categoria: '', descricao: '', duracaoMinutos: '50', valorCentavos: '0', capacidade: '1',
+  categoria: '', descricao: '', duracaoMinutos: '50', valorCentavos: '0', custoDiretoCentavos:'', capacidade: '1',
   vinculos: [], expedientes: [],
 }
 const dias = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
@@ -84,7 +84,7 @@ export default function Cadastros({tipo}:{tipo:Tipo}) {
       const valor = registro as Servico
       setFormulario({
         ...vazio, nome: valor.nome, categoria: valor.categoria ?? '', descricao: valor.descricao ?? '',
-        duracaoMinutos: String(valor.duracaoMinutos), valorCentavos: String(valor.valorCentavos/100),
+        duracaoMinutos: String(valor.duracaoMinutos), valorCentavos: String(valor.valorCentavos/100), custoDiretoCentavos:valor.custoDiretoCentavos==null?'':String(valor.custoDiretoCentavos/100),
         capacidade: String(valor.capacidade),
         vinculos: valor.profissionais.map((v) => v.profissionalId),
       })
@@ -104,6 +104,17 @@ export default function Cadastros({tipo}:{tipo:Tipo}) {
       ...atual,
       vinculos: atual.vinculos.includes(id) ? atual.vinculos.filter((item) => item !== id) : [...atual.vinculos, id],
     }))
+  }
+  function aplicarAlmoco(){
+    if(!formulario.expedientes.length)return
+    if(!window.confirm('Dividir os horários semanais existentes para reservar 12h–13h, de segunda a sexta? Atendimentos já agendados não serão cancelados.'))return
+    setFormulario(f=>({...f,expedientes:f.expedientes.flatMap(e=>{
+      if(e.diaSemana<1||e.diaSemana>5||e.fimMinuto<=720||e.inicioMinuto>=780)return [e]
+      return [
+        ...(e.inicioMinuto<720?[{...e,fimMinuto:720}]:[]),
+        ...(e.fimMinuto>780?[{...e,inicioMinuto:780}]:[])
+      ]
+    })}))
   }
   function mudarExpediente(indice: number, chave: 'diaSemana' | 'inicioMinuto' | 'fimMinuto', valor: number) {
     setFormulario((atual) => ({
@@ -127,6 +138,7 @@ export default function Cadastros({tipo}:{tipo:Tipo}) {
       descricao: formulario.descricao.trim() || (edicaoId ? null : undefined),
       duracaoMinutos: Number(formulario.duracaoMinutos),
       valorCentavos: Math.round(Number(formulario.valorCentavos)*100),
+      custoDiretoCentavos:formulario.custoDiretoCentavos.trim()===''?null:Math.round(Number(formulario.custoDiretoCentavos)*100),
       capacidade: Number(formulario.capacidade),
       profissionaisIds: formulario.vinculos,
     }
@@ -152,7 +164,7 @@ export default function Cadastros({tipo}:{tipo:Tipo}) {
   const campos:FieldDef[]=[{key:'nome',label:profissional?'Nome do fisioterapeuta':'Nome do serviço / procedimento',required:true,wide:true},...(profissional?[
     {key:'especialidade',label:'Área de atuação',required:true},{key:'crefito',label:'Registro CREFITO'},{key:'telefone',label:'Telefone',type:'tel' as const},{key:'email',label:'E-mail',type:'email' as const},{key:'corAgenda',label:'Cor no calendário',type:'select' as const,options:[{label:'Azul clínico',value:'#2b668f'},{label:'Verde petróleo',value:'#3c897d'},{label:'Areia',value:'#b88652'},{label:'Azul profundo',value:'#334b7b'}]},
   ]:[
-    {key:'categoria',label:'Categoria'},{key:'duracaoMinutos',label:'Duração (minutos)',type:'number' as const,min:10,max:480,required:true},{key:'valorCentavos',label:'Valor (R$)',type:'number' as const,min:0,required:true},{key:'capacidade',label:'Capacidade simultânea',type:'number' as const,min:1,max:100,required:true},{key:'descricao',label:'Descrição',type:'textarea' as const,wide:true},
+    {key:'categoria',label:'Categoria'},{key:'duracaoMinutos',label:'Duração (minutos)',type:'number' as const,min:10,max:480,required:true},{key:'valorCentavos',label:'Valor (R$)',type:'number' as const,min:0,required:true},{key:'custoDiretoCentavos',label:'Custo direto estimado (R$)',type:'number' as const,min:0},{key:'capacidade',label:'Capacidade simultânea',type:'number' as const,min:1,max:100,required:true},{key:'descricao',label:'Ficha técnica / descrição',type:'textarea' as const,wide:true},
   ]),{key:'vinculos',label:profissional?'Serviços habilitados':'Fisioterapeutas habilitados',type:'multiselect',wide:true,options:(profissional?servicos:profissionais).filter(x=>x.ativo||formulario.vinculos.includes(x.id)).map(x=>({label:x.nome,value:x.id}))}]
   const acoes=(r:Registro)=><><PillButton title="Editar" onClick={()=>editar(r)}><Edit3 size={17}/></PillButton><PillButton title={r.ativo?'Inativar':'Reativar'} variant={r.ativo?'danger':'success'} onClick={()=>alternarAtivo(r)}><Archive size={17}/></PillButton></>
   return <>
@@ -168,7 +180,7 @@ export default function Cadastros({tipo}:{tipo:Tipo}) {
     </section>
     {aberto&&<Dialog title={(edicaoId?'Editar ':'Novo ')+(profissional?'fisioterapeuta':'serviço')} wide onClose={()=>setAberto(false)} footer={<><button className="m-btn secondary" onClick={()=>setAberto(false)}>Cancelar</button><button type="submit" form="form-cadastro" className="m-btn primary" disabled={carregando}>Salvar alterações</button></>}>
       <form id="form-cadastro" onSubmit={salvar}><Inputs fields={campos} form={formulario} onChange={(k,v)=>setFormulario(f=>({...f,[k]:v}))}/>
-      {profissional&&<fieldset className="mt-5"><legend className="mb-2 font-medium">Expediente</legend>{formulario.expedientes.map((e,i)=><div key={i} className="m-form-grid mb-3"><label className="m-field"><span className="m-field-label">Dia da semana</span><select value={e.diaSemana} onChange={v=>mudarExpediente(i,'diaSemana',Number(v.target.value))}>{dias.map((d,n)=><option key={d} value={n}>{d}</option>)}</select></label><label className="m-field"><span className="m-field-label">Início</span><input type="time" required value={horario(e.inicioMinuto)} onChange={v=>mudarExpediente(i,'inicioMinuto',minutos(v.target.value))}/></label><label className="m-field"><span className="m-field-label">Fim</span><input type="time" required value={horario(e.fimMinuto)} onChange={v=>mudarExpediente(i,'fimMinuto',minutos(v.target.value))}/></label><button type="button" className="m-btn danger-outline" onClick={()=>setFormulario(f=>({...f,expedientes:f.expedientes.filter((_,n)=>n!==i)}))}>Remover</button></div>)}<button type="button" className="m-btn secondary" onClick={()=>setFormulario(f=>({...f,expedientes:[...f.expedientes,{diaSemana:1,inicioMinuto:480,fimMinuto:1080}]}))}><Plus size={16}/> Adicionar horário</button></fieldset>}
+      {profissional&&<fieldset className="mt-5"><legend className="mb-2 font-medium">Expediente</legend><p className="text-sm ux-secundario">Defina os períodos de trabalho por dia. Intervalos entre períodos são indisponíveis para novos agendamentos.</p><button type="button" className="m-btn secondary my-3" disabled={!formulario.expedientes.length} onClick={aplicarAlmoco}>Reservar almoço 12h–13h (segunda a sexta)</button>{formulario.expedientes.map((e,i)=><div key={i} className="m-form-grid mb-3"><label className="m-field"><span className="m-field-label">Dia da semana</span><select value={e.diaSemana} onChange={v=>mudarExpediente(i,'diaSemana',Number(v.target.value))}>{dias.map((d,n)=><option key={d} value={n}>{d}</option>)}</select></label><label className="m-field"><span className="m-field-label">Início</span><input type="time" required value={horario(e.inicioMinuto)} onChange={v=>mudarExpediente(i,'inicioMinuto',minutos(v.target.value))}/></label><label className="m-field"><span className="m-field-label">Fim</span><input type="time" required value={horario(e.fimMinuto)} onChange={v=>mudarExpediente(i,'fimMinuto',minutos(v.target.value))}/></label><button type="button" className="m-btn danger-outline" onClick={()=>setFormulario(f=>({...f,expedientes:f.expedientes.filter((_,n)=>n!==i)}))}>Remover</button></div>)}<button type="button" className="m-btn secondary" onClick={()=>setFormulario(f=>({...f,expedientes:[...f.expedientes,{diaSemana:1,inicioMinuto:480,fimMinuto:1080}]}))}><Plus size={16}/> Adicionar horário</button></fieldset>}
       {erro&&<ErrorNote message={erro}/>}</form>
     </Dialog>}
   </>

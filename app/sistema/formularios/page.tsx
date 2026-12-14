@@ -3,6 +3,7 @@ import {usePerfilSessao} from '@/lib/sessao-interface'
 
 import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
+import { QRCodeSVG } from 'qrcode.react'
 import {ClipboardList,CalendarDays,Plus,Edit3,Copy,Send} from 'lucide-react'
 import {SectionHeader,SearchFilter,Empty,Badge,Dialog,Table,PillButton,ErrorNote} from '@/components/physio/ui'
 
@@ -56,9 +57,21 @@ export default function Formularios() {
     const id = new URLSearchParams(window.location.search).get('agendamento') || ''
     setAgendamentoId(id)
     if (perfil==='ADMINISTRADOR'||perfil==='RECEPCAO') carregar(perfil).then(()=>carregarLinks(id)).catch(e=>setErro(mensagem(e)))
-  },[])
+  },[perfil])
   function editar(m:Modelo|null) {
     setEditando(m);setTitulo(m?.titulo??'');setServicoId(m?.servicoId??'');setPerguntas(m?.perguntas??[perguntaNova()]);setAberto(true);setErro('');setAviso('')
+  }
+  function modeloPelvico(){
+    editar(null)
+    setTitulo('Pré-consulta de fisioterapia pélvica — revisar com a clínica')
+    setPerguntas([
+      ['Qual é o motivo principal da consulta?','TEXTO_LONGO',true],
+      ['Há quanto tempo percebe os sintomas?','TEXTO',false],
+      ['Quais atividades ou situações são afetadas?','TEXTO_LONGO',false],
+      ['Já realizou acompanhamento ou tratamento relacionado?','SIM_NAO',false],
+      ['Há cirurgias, condições de saúde ou medicamentos que deseja informar?','TEXTO_LONGO',false],
+      ['Quais são suas expectativas e objetivos com o acompanhamento?','TEXTO_LONGO',false],
+    ].map(([rotulo,tipo,obrigatoria])=>({id:crypto.randomUUID(),rotulo:String(rotulo),tipo:String(tipo),obrigatoria:Boolean(obrigatoria)})))
   }
   function atualizar(id:string,campos:Partial<Pergunta>) {setPerguntas(p=>p.map(q=>q.id===id?{...q,...campos}:q))}
   async function executar(acao:()=>Promise<unknown>,sucesso:string) {
@@ -93,11 +106,11 @@ export default function Formularios() {
           <label className="block text-sm">Validade (horas)<input required type="number" min={1} max={168} value={validade} onChange={e=>setValidade(Number(e.target.value))} className={campo}/></label>
           <button className={botao} disabled={ocupado||!modeloId}>Gerar link</button>
         </form>
-        {url&&<div className="space-y-2 rounded-xl border p-3"><p className="text-sm">Link confidencial, de uso único:</p><input readOnly value={url} className={campo}/><button className={secundario} onClick={async()=>{try{await navigator.clipboard.writeText(url);setAviso('Link copiado.')}catch{setAviso('Selecione e copie o link manualmente.')}}}>Copiar link</button></div>}
-        <div className="divide-y">{links.map(l=>{const estado=l.respostas.length?'Respondido':l.revogadoEm?'Revogado':new Date(l.expiraEm)<=new Date()?'Expirado':'Pendente';return <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><div><strong>{l.modelo.titulo} · v{l.modelo.versao}</strong><p>{estado} · validade até {new Date(l.expiraEm).toLocaleString('pt-BR')}</p></div>{estado==='Pendente'&&<button className={secundario} disabled={ocupado} onClick={()=>{if(window.confirm('Revogar este link?'))void executar(()=>api('formularios/links/'+l.id,'PATCH',{}),'Link revogado.')}}>Revogar</button>}</div>})}</div>
+        {url&&<div className="space-y-2 rounded-xl border p-3"><p className="text-sm">Link confidencial, de uso único:</p><div className="m-form-qr"><QRCodeSVG value={url} size={180} level="M" marginSize={4} title="QR Code individual da pré-consulta"/><div><strong>QR Code da pré-consulta</strong><p>Mostre somente ao paciente autorizado. O código é gerado neste navegador e contém o mesmo link individual.</p></div></div><input readOnly value={url} className={campo}/><button className={secundario} onClick={async()=>{try{await navigator.clipboard.writeText(url);setAviso('Link copiado.')}catch{setAviso('Selecione e copie o link manualmente.')}}}>Copiar link</button></div>}
+        <div className="divide-y">{links.map(l=>{const estado=l.respostas.length?'Respondido':l.revogadoEm?'Revogado':new Date(l.expiraEm)<=new Date()?'Expirado':'Pendente';return <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><div><strong>{l.modelo.titulo} · v{l.modelo.versao}</strong><p><Badge tone={estado==='Respondido'?'green':estado==='Pendente'?'amber':'red'}>{estado}</Badge> · validade até {new Date(l.expiraEm).toLocaleString('pt-BR')}</p></div>{estado==='Pendente'&&<button className={secundario} disabled={ocupado} onClick={()=>{if(window.confirm('Revogar este link?'))void executar(()=>api('formularios/links/'+l.id,'PATCH',{}),'Link revogado.')}}>Revogar</button>}</div>})}</div>
       </>}
     </section>}
-    {perfil==='ADMINISTRADOR'&&<section className="space-y-4 m-card"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Modelos e versões</h2></div>
+    {perfil==='ADMINISTRADOR'&&<section className="space-y-4 m-card"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Modelos e versões</h2><button className={secundario} onClick={modeloPelvico}>Usar modelo pélvico inicial</button></div>
       <p className="text-sm ux-secundario">Cadastre apenas perguntas validadas pela clínica. Modelos publicados não podem ser alterados: crie uma nova versão.</p>
       <SearchFilter search={buscaModelo} setSearch={setBuscaModelo} filter={filtroModelo} setFilter={setFiltroModelo} options={[{label:"Todos os status",value:""},{label:"Publicados",value:"PUBLICADO"},{label:"Rascunhos",value:"RASCUNHO"}]} placeholder="Buscar modelo de formulário"/><Table<Modelo> rows={modelosVisiveis} columns={[
 {label:'Modelo',cell:m=><div className="m-name-cell"><span className="m-avatar"><ClipboardList size={18}/></span><div className="m-two-line"><strong>{m.titulo}</strong><small>{servicos.find(s=>s.id===m.servicoId)?.nome??'Geral'}</small></div></div>},

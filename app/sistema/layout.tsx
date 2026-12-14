@@ -14,6 +14,7 @@ const admin=['ADMINISTRADOR']
 const fisio=['FISIOTERAPEUTA']
 const rotas=[
  {grupo:'PRINCIPAL',href:'/sistema',nome:'Visão geral',Icon:LayoutDashboard,perfis:equipe},
+ {grupo:'PRINCIPAL',href:'/sistema/minha-agenda',nome:'Minha agenda',Icon:CalendarDays,perfis:fisio},
  {grupo:'PRINCIPAL',href:'/sistema/agenda',nome:'Agenda',Icon:CalendarDays,perfis:equipe},
  {grupo:'PRINCIPAL',href:'/sistema/pacientes',nome:'Pacientes',Icon:Users,perfis:equipe},
  {grupo:'PRINCIPAL',href:'/sistema/profissionais',nome:'Fisioterapeutas',Icon:Stethoscope,perfis:equipe},
@@ -42,19 +43,19 @@ function Estrutura({children}:{children:ReactNode}){
  useEffect(()=>{if(!mobile)return;const fechar=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobile(false)};document.addEventListener('keydown',fechar);return()=>document.removeEventListener('keydown',fechar)},[mobile])
  useEffect(()=>{
   if(!sessao)return
-  if(sessao.perfil==='FISIOTERAPEUTA'&&!['/sistema/prontuario','/sistema/conta'].includes(caminho))router.replace('/sistema/prontuario')
+  if(sessao.perfil==='FISIOTERAPEUTA'&&!['/sistema/minha-agenda','/sistema/prontuario','/sistema/conta'].includes(caminho))router.replace('/sistema/minha-agenda')
   else if(sessao.perfil==='RECEPCAO'&&['/sistema/financeiro','/sistema/prontuario','/sistema/relatorios'].includes(caminho))router.replace('/sistema')
  },[sessao,caminho,router])
  async function entrar(e:FormEvent){e.preventDefault();setCarregando(true);setErro('');try{
   const r=await api<{dados:{usuario:Sessao}}>('autenticacao/entrar','POST',{email,senha})
-  setSessao(r.dados.usuario);setSenha('');if(r.dados.usuario.perfil==='FISIOTERAPEUTA')router.replace('/sistema/prontuario')
+  setSessao(r.dados.usuario);setSenha('');if(r.dados.usuario.perfil==='FISIOTERAPEUTA')router.replace('/sistema/minha-agenda')
  }catch(e){setErro(e instanceof Error?e.message:'Falha ao entrar')}finally{setCarregando(false)}}
  async function sair(){setErro('');try{await api('autenticacao/sair','POST',{});setSessao(null);setSenha('');router.replace('/sistema')}catch(e){setErro(e instanceof Error?e.message:'Não foi possível sair')}}
  if(!sessao)return <div className="m-app m-login"><section className="m-login-brand"><img src="/instituto-muraro-logo.png" alt="Instituto Muraro"/><span className="m-eyebrow">GESTÃO EM FISIOTERAPIA</span><h1>Organize cada etapa da recuperação.</h1><p>Agenda, pacientes e gestão da clínica em um só lugar.</p></section><section className="m-login-area"><form className="m-card m-login-form" onSubmit={entrar}><span className="m-eyebrow">ACESSO RESTRITO</span><h1>Bem-vindo ao Instituto Muraro</h1><p>Entre com seu e-mail e senha.</p><label className="m-field"><span className="m-field-label">E-mail</span><input autoComplete="username" type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="m-field"><span className="m-field-label">Senha</span><span className="m-password"><input autoComplete="current-password" type={mostrarSenha?"text":"password"} required value={senha} onChange={e=>setSenha(e.target.value)}/><button type="button" className="m-icon-btn" aria-label={mostrarSenha?"Ocultar senha":"Mostrar senha"} onClick={()=>setMostrarSenha(!mostrarSenha)}>{mostrarSenha?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>{erro&&<ErrorNote message={erro}/>}<button type="submit" className="m-btn primary" disabled={carregando}>{carregando?'Verificando...':'Entrar no sistema'}</button><p className="m-login-help">Esqueceu a senha? Entre em contato com o administrador da clínica para recuperar o acesso.</p><small><ShieldCheck size={15}/> Sessão protegida • acesso por perfil</small></form></section></div>
  const permitidas=rotas.filter(r=>r.perfis.includes(sessao.perfil))
  const aba=params.get('aba');const alvo=caminho+(aba?'?aba='+aba:'')
  const atual=permitidas.find(r=>r.href===alvo)??permitidas.find(r=>r.href===caminho)
- const permitido=sessao.perfil==='FISIOTERAPEUTA'?['/sistema/prontuario','/sistema/conta'].includes(caminho):sessao.perfil==='RECEPCAO'?!['/sistema/financeiro','/sistema/prontuario','/sistema/relatorios'].includes(caminho):true
+ const permitido=sessao.perfil==='FISIOTERAPEUTA'?['/sistema/minha-agenda','/sistema/prontuario','/sistema/conta'].includes(caminho):sessao.perfil==='RECEPCAO'?!['/sistema/financeiro','/sistema/prontuario','/sistema/relatorios'].includes(caminho):true
  return <div className="m-app"><a className="m-skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a><aside id="menu-lateral" className={'m-sidebar'+(mobile?' mobile-open':'')}>
  <div className="m-brand"><img src="/instituto-muraro-logo.png" alt="Logo do Instituto Muraro"/><div><strong>Instituto Muraro</strong><span>Gestão em fisioterapia</span></div><button className="m-icon-btn sidebar-close" onClick={()=>setMobile(false)} aria-label="Fechar menu"><X size={19}/></button></div>
  <nav className="m-sidebar-nav" aria-label="Menu principal">{['PRINCIPAL','GESTÃO CLÍNICA','ADMINISTRAÇÃO'].map((grupo,i)=>{const itens=permitidas.filter(r=>r.grupo===grupo);return itens.length>0&&<div key={grupo}><span className={'m-nav-label'+(i?' second':'')}>{grupo}</span>{itens.map(({href,Icon,nome})=><Link key={href+nome} href={href} aria-current={atual?.nome===nome?"page":undefined} className={'m-nav-link'+(atual?.nome===nome?' active':'')} onClick={()=>setMobile(false)}><Icon size={19}/><span>{nome}</span>{atual?.nome===nome&&<span className="m-nav-active-dot"/>}</Link>)}</div>})}</nav>

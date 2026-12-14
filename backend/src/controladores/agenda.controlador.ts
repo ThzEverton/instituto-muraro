@@ -14,3 +14,5 @@ export const inativarBloqueio = criarControlador(servico.inativarBloqueio)
 export const listarAgendamentos = criarControlador(servico.listarAgendamentos)
 export const criarAgendamento = criarControlador(servico.criarAgendamento)
 export const atualizarAgendamento = criarControlador(servico.atualizarAgendamento)
+
+export const consultarMinhaAgenda = criarControlador(servico.consultarMinhaAgenda)

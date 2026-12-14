@@ -109,3 +109,19 @@ A estrutura vertical anterior foi substituída por MVC horizontal. Os endpoints,
 - Acessos clínicos: tela agora distingue carregamento, erro transitório e ausência de profissionais no banco de teste; oferece nova tentativa e acesso ao cadastro de fisioterapeutas.
 - Resiliência da API interna: leituras GET têm uma nova tentativa limitada para falhas de conexão e HTTP 502/503/504; escritas não são repetidas. Falha persistente retorna 503 com mensagem clara e sem cache. A implantação ainda precisa de supervisor de processos, health check e monitoramento configurados na hospedagem escolhida.
 - Cenário de homologação local (dados inteiramente fictícios, PostgreSQL isolado): paciente, fisioterapeuta com conta, vínculo clínico, serviço, dois agendamentos e modelo publicado criados. Um link foi respondido e outro permanece pendente para teste manual. Isto não conclui a homologação do módulo.
+
+
+## Complementação funcional local — 14/12/2026
+Prontuário: campos clínicos estruturados (dor 0–10, queixa, histórico, limitações, objetivos, frequência, sessões previstas e número de sessão, conduta, resposta e orientações); plano terapêutico finalizado com validação no backend; adendos com referência relacional ao original finalizado. PDF clínico e gráfico de dor real quando há pelo menos duas datas distintas. Registros em texto livre anteriores foram preservados.
+Anexos privados: PDF/JPEG/PNG até 5 MiB e 100 arquivos por paciente; armazenamento binário no PostgreSQL, listagem sem conteúdo, acesso por perfil/vínculo, auditoria de listagem, inclusão e download. Verificação de assinatura inicial do arquivo não substitui antivírus nem validação integral. Sem exclusão pela interface.
+Agenda: calendário individual, acesso direto ao prontuário quando autorizado, indicação explícita quando falta vínculo, locais clínica/Pilates/domicílio e intervalo semanal de almoço por divisão do expediente existente. O intervalo não cancela atendimentos previamente agendados.
+Formulários: QR Code gerado localmente a partir do link individual, status destacado, modelo pélvico inicial editável e sujeito à validação clínica. Serviços: custo direto estimado opcional, sem atribuição automática de custo a registros antigos. Financeiro: consolidação de comissões por profissional e aviso visual de término de contratos em até 15 dias; renovação segue manual.
+Três migrações aditivas aplicadas exclusivamente ao PostgreSQL sintético. Build backend, typecheck, UX lint e 31 testes com integração PostgreSQL aprovados; Playwright local confirmou local domiciliar, navegação direta, plano, evolução com dor zero, envio e download de anexo e bloqueio por vínculo revogado. Dados fictícios de QA permanecem no banco de teste. Não foi realizado deploy nem homologação integral.
+
+
+### Comunicação automática — 14/12/2026
+Comunicação: ciclo de fila e envio condicionado ao adaptador, autorização por regra e paciente, aniversário e satisfação após atendimento, janela de 24 h, estados de aceite/revisão, sem reenvio incerto. Provedor real não configurado; confirmação por link e pré-consulta automática pendentes.
+
+
+### Financeiro e planos — 14/12/2026
+Financeiro e planos (complementação local): contas a pagar com vencimento e baixa manual, distinção entre cancelamento de conta em aberto e estorno de pagamento, séries mensais de 1–24 lançamentos, nota fiscal externa em PDF por despesa e indicadores de obrigações no resumo/PDF. Contratos podem compartilhar saldo de sessões entre até dois profissionais habilitados; renovação de mensalidades exige autorização registrada, preserva as condições contratadas e só cria novo ciclo quando quitado, ativo e sem sobreposição. Processamento periódico disponível por configuração, mantido desativado no ambiente local até homologação. Sem débito automático. Registros anteriores preservados.

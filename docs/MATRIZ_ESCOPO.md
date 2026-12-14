@@ -27,3 +27,15 @@ Status: **parcialmente implementada** significa somente protótipo ou parte do f
 ## Desenvolvimento, testes e homologação
 
 Contagem por funcionalidade concluída: **0/15** em desenvolvimento, **0/15** em testes completos e **0/15** em homologação. FB **0/7**, FF **0/6**, FS **0/2**. Os testes demo existentes não satisfazem os critérios completos.
+
+
+## Complementação de 14/12/2026
+FF01: agenda individual com mês/semana/dia, locais de atendimento e ação de almoço semanal via expediente. FF02: plano terapêutico, campos estruturados, escala de dor, anexos privados básicos e PDF; vínculo relacional de adendo. FF03: QR local, modelo pélvico preliminar e status de links. FB03: custo direto estimado opcional. FF04: alerta visual de vencimento até 15 dias. FF05: consolidação de comissões por profissional. FS02: relatório clínico com gráfico de dor registrada. As linhas permanecem parciais até verificar os critérios restantes e homologação da clínica; não equivale a conclusão dos 15 itens.
+
+
+### Comunicação automática — 14/12/2026
+Comunicação: implementado motor automático, adaptador HTTPS configurável, regras de aniversário e satisfação por WhatsApp; integração real, confirmação por link e coleta de respostas ainda não homologadas.
+
+
+### Financeiro e planos — 14/12/2026
+FF04 e FF05: implementados os complementos de compartilhamento de sessões, renovação autorizada, contas a pagar, recorrência mensal finita e notas externas. Validação funcional específica ainda pendente; relatórios contábeis permanecem fora desta etapa.

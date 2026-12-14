@@ -5,6 +5,7 @@ import * as controlador from '../controladores/agenda.controlador.js'
 const perfis = ['ADMINISTRADOR', 'RECEPCAO'] as const
 
 export async function registrarRotasAgenda(aplicacao: FastifyInstance) {
+  aplicacao.get('/api/v1/clinica/minha-agenda', { preHandler: exigirPerfis(['FISIOTERAPEUTA']) }, controlador.consultarMinhaAgenda)
   aplicacao.get('/api/v1/agenda/ausencias', { preHandler: exigirPerfis([...perfis]) }, controlador.listarAusencias)
   aplicacao.post('/api/v1/agenda/ausencias', { preHandler: exigirPerfis(['ADMINISTRADOR']) }, controlador.criarAusencia)
   aplicacao.patch('/api/v1/agenda/ausencias/:id', { preHandler: exigirPerfis(['ADMINISTRADOR']) }, controlador.inativarAusencia)

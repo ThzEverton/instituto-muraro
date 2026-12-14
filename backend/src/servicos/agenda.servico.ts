@@ -1,3 +1,4 @@
+import { acessoPacientePorProfissional } from '../utilitarios/acesso-clinico.js'
 import { travarAgendamento } from '../repositorios/agendamento.repositorio.js'
 import { travarAgendaRecurso } from '../repositorios/transacao.repositorio.js'
 import { travarAgendaDia } from '../repositorios/transacao.repositorio.js'
@@ -15,7 +16,7 @@ import { repositorioServico } from '../repositorios/servico.repositorio.js'
 import { emTransacao } from '../repositorios/transacao.repositorio.js'
 import { resultado as retornarResultado, type EntradaOperacao } from '../tipos/operacao.js'
 import { Prisma, type SituacaoAgendamento } from '@prisma/client'
-import { consultaAgenda, consultaDisponibilidade, dataLocal, edicaoAgendamento, entradaAgendamento, entradaBloqueio, entradaSala, entradaSerie, entradaAusencia, diasDoPeriodo, inicioDiaLocal, diaSeguinte } from '../validacoes/agenda.validacao.js'
+import { consultaMinhaAgenda, consultaAgenda, consultaDisponibilidade, dataLocal, edicaoAgendamento, entradaAgendamento, entradaBloqueio, entradaSala, entradaSerie, entradaAusencia, diasDoPeriodo, inicioDiaLocal, diaSeguinte } from '../validacoes/agenda.validacao.js'
 
 const situacoesOcupadas: SituacaoAgendamento[] = [
   'AGENDADO', 'AGUARDANDO_CONFIRMACAO', 'CONFIRMADO', 'EM_ATENDIMENTO',
@@ -23,7 +24,7 @@ const situacoesOcupadas: SituacaoAgendamento[] = [
 
 export type DadosAgendamento = {
   pacienteId: string; profissionalId: string; servicoId: string;
-  inicioEm: Date; fimEm: Date; salaId?: string | null; serieId?: string;
+  inicioEm: Date; fimEm: Date; salaId?: string | null; serieId?: string; localAtendimento?: 'CLINICA'|'PILATES'|'DOMICILIO'|null;
 }
 
 export class ConflitoAgenda extends Error {}
@@ -56,6 +57,7 @@ async function gravarNaTransacao(
     // Serializa alterações da agenda do mesmo profissional e dia.
     await travarAgendaRecurso(transacao, dados.profissionalId, inicio.data)
     await travarAgendaRecurso(transacao, 'paciente:' + dados.pacienteId, inicio.data)
+    if(dados.localAtendimento==='DOMICILIO'&&dados.salaId)throw new DadosAgendaInvalidos('Atendimento domiciliar não utiliza sala da clínica')
     if (dados.salaId) await travarAgendaRecurso(transacao, 'sala:' + dados.salaId, inicio.data)
     const ocupadoPaciente = await repositorioAgendamento(transacao).buscarPrimeiro({
       where: { pacienteId: dados.pacienteId, id: id ? { not: id } : undefined, situacao: { in: situacoesOcupadas }, inicioEm: { lt: dados.fimEm }, fimEm: { gt: dados.inicioEm } },
@@ -320,6 +322,29 @@ export async function inativarBloqueio(requisicao: EntradaOperacao) {
     return { dados: alterado }
 }
 
+const selecaoPreConsulta={id:true,modeloId:true,pacienteId:true,profissionalId:true,servicoId:true,expiraEm:true,revogadoEm:true,modelo:{select:{situacao:true}},respostas:{select:{enviadaEm:true}}} as const
+type LinkPreConsulta={modeloId:string;pacienteId:string|null;profissionalId:string|null;servicoId:string|null;expiraEm:Date;revogadoEm:Date|null;modelo:{situacao:string};respostas:{enviadaEm:Date}[]}
+type AtendimentoPreConsulta={pacienteId:string;profissionalId:string;servicoId:string;situacao:string}
+export function resumirPreConsulta(a:AtendimentoPreConsulta,links:LinkPreConsulta[],agora=new Date()){
+  const atuais=links.filter(l=>l.pacienteId===a.pacienteId&&l.profissionalId===a.profissionalId&&l.servicoId===a.servicoId)
+  if(!atuais.length)return {situacao:'SEM_LINK' as const,respondidos:0,pendentes:0,indisponiveis:0,ultimaRespostaEm:null}
+  const grupos=new Map<string,LinkPreConsulta[]>()
+  for(const l of atuais)grupos.set(l.modeloId,[...(grupos.get(l.modeloId)??[]),l])
+  let respondidos=0,pendentes=0,indisponiveis=0
+  let ultimaRespostaEm:Date|null=null
+  for(const grupo of grupos.values()){
+    const respostas=grupo.flatMap(l=>l.respostas)
+    if(respostas.length){
+      respondidos++
+      for(const r of respostas)if(!ultimaRespostaEm||r.enviadaEm>ultimaRespostaEm)ultimaRespostaEm=r.enviadaEm
+    }else if(!['CANCELADO','CONCLUIDO','NAO_COMPARECEU'].includes(a.situacao)&&grupo.some(l=>!l.revogadoEm&&l.expiraEm>agora&&l.modelo.situacao==='PUBLICADO')){
+      pendentes++
+    }else indisponiveis++
+  }
+  const situacao=respondidos>0?(pendentes||indisponiveis?'PARCIAL':'RESPONDIDA'):pendentes>0?'PENDENTE':'INDISPONIVEL'
+  return {situacao,respondidos,pendentes,indisponiveis,ultimaRespostaEm}
+}
+
 export async function listarAgendamentos(requisicao: EntradaOperacao) {
     const resultado = consultaAgenda.safeParse(requisicao.consulta)
     if (!resultado.success) return retornarResultado(400, { erro: 'Período inválido' })
@@ -330,10 +355,11 @@ export async function listarAgendamentos(requisicao: EntradaOperacao) {
         ...(profissionalId ? { profissionalId } : {}),
         ...(servicoId ? { servicoId } : {}),
       },
-      orderBy: { inicioEm: 'asc' },
+      include:{linksFormulario:{select:selecaoPreConsulta}},
+    orderBy: { inicioEm: 'asc' },
       take: 1000,
     })
-    return { dados }
+    return { dados:dados.map(({linksFormulario,...a})=>({...a,preConsulta:resumirPreConsulta(a,linksFormulario)})) }
 }
 
 export async function criarAgendamento(requisicao: EntradaOperacao) {
@@ -375,6 +401,7 @@ export async function atualizarAgendamento(requisicao: EntradaOperacao) {
       profissionalId: alteracoes.profissionalId ?? existente.profissionalId,
       servicoId: alteracoes.servicoId ?? existente.servicoId,
       salaId: alteracoes.salaId === undefined ? existente.salaId : alteracoes.salaId,
+      localAtendimento:alteracoes.localAtendimento===undefined?existente.localAtendimento:alteracoes.localAtendimento,
       inicioEm: new Date(alteracoes.inicioEm ?? existente.inicioEm),
       fimEm: new Date(alteracoes.fimEm ?? existente.fimEm),
     }
@@ -382,4 +409,21 @@ export async function atualizarAgendamento(requisicao: EntradaOperacao) {
       const agendamento = await verificarEGravarAgendamento(novos, requisicao.identidade!.id, id, situacao)
       return { dados: agendamento }
     } catch (erro) { return erroAgenda(erro) }
+}
+
+export async function consultarMinhaAgenda(req: EntradaOperacao) {
+  const v = consultaMinhaAgenda.safeParse(req.consulta)
+  if (!v.success) return retornarResultado(400, { erro: 'Período inválido; selecione até 42 dias' })
+  const {inicio,fim}=v.data
+  const dados = await repositorioAgendamento().listar({
+    where: { profissional: { usuarioId:req.identidade!.id, ativo:true, usuario:{ativo:true,perfil:'FISIOTERAPEUTA'} }, inicioEm:{gte:inicioDiaLocal(inicio),lt:inicioDiaLocal(diaSeguinte(fim))} },
+    select:{id:true,pacienteId:true,profissionalId:true,servicoId:true,linksFormulario:{select:selecaoPreConsulta},inicioEm:true,fimEm:true,situacao:true,localAtendimento:true,paciente:{select:{id:true,nomeCompleto:true}},servico:{select:{nome:true}},sala:{select:{nome:true}}},
+    orderBy:[{inicioEm:'asc'},{id:'asc'}],
+  })
+  const autorizados=new Set<string>()
+  for(const profissionalId of new Set(dados.map(a=>a.profissionalId))){
+    const pacientes=await repositorioPaciente().listar({where:{id:{in:dados.filter(a=>a.profissionalId===profissionalId).map(a=>a.pacienteId)},...acessoPacientePorProfissional(profissionalId)},select:{id:true}})
+    for(const p of pacientes)autorizados.add(profissionalId+':'+p.id)
+  }
+  return {dados:dados.map(({paciente,linksFormulario,pacienteId,profissionalId,servicoId,...a})=>({...a,paciente:{id:paciente.id,nomeCompleto:paciente.nomeCompleto},podeConsultarProntuario:autorizados.has(profissionalId+':'+pacienteId),preConsulta:resumirPreConsulta({pacienteId,profissionalId,servicoId,situacao:a.situacao},linksFormulario)}))}
 }

@@ -73,3 +73,17 @@ Não houve teste visual da interface em navegador nem simulação de operações
 - Acessos clínicos: API e proxy de saúde responderam 200; login administrativo, lista de profissionais e lista de contas responderam 200. Banco de teste retornou listas vazias. Typecheck frontend passou após o ajuste de estados da tela.
 - Resiliência do proxy: 3 testes passaram (GET repetido após falha transitória, POST sem repetição, 403 preservado); typecheck passou. Login e rota de acessos clínicos responderam 200 pelo proxy após o ajuste. Recuperação sob falha real do processo ainda requer ensaio em ambiente de homologação.
 - Fluxo de pré-consulta com dados sintéticos em PostgreSQL isolado: cadastro, agendamento, publicação, emissão, consulta pública, envio, status Respondido e leitura no prontuário pelo fisioterapeuta passaram. Link usado retornou 410; segundo link pendente retornou 200; página pública respondeu 200. Interface visual e preenchimento manual pelo usuário permanecem para validação.
+
+
+## 14/12/2026 — Complementação de módulos
+- PostgreSQL sintético 127.0.0.1:5433/instituto_muraro_teste: três migrações aditivas aplicadas. 7 arquivos de teste, 31 testes aprovados (incluindo integração); validação de dor fora da escala, plano, adendo, anexo inválido, download autorizado e bloqueio após revogação, local domiciliar e agenda individual.
+- Build backend e typecheck frontend aprovados; UX guardrails sem achados; git diff --check sem achados.
+- Playwright Chromium, dados fictícios: cinco verificações aprovadas: local domiciliar e ficha direta; plano estruturado finalizado; evolução com dor zero; upload/download privado; botão indisponível sem vínculo. Não houve teste visual específico de QR Code e consolidado financeiro nem homologação em ambiente de produção.
+
+
+### Comunicação automática — 14/12/2026
+Comunicação automática: 34 testes aprovados incluindo integração PostgreSQL, duplicidade concorrente, autorização revogada, aceite simulado, timeout sem reenvio e janela de 24 h. Nenhuma chamada HTTP externa.
+
+
+### Financeiro e planos — 14/12/2026
+Complementação financeiro/planos: migração aditiva 20261214185000 aplicada ao PostgreSQL isolado; build, TypeScript, UX lint, diff --check e suíte existente com 34 testes aprovados após última revisão. A criação dos novos cenários específicos foi bloqueada pela ferramenta; não há homologação ponta a ponta dos novos fluxos, nem revisão visual do PDF alterado. Backend local reiniciado, saúde HTTP 200, worker de renovação desativado.

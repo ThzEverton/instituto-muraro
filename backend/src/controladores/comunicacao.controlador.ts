@@ -9,3 +9,5 @@ export const listarFila = criarControlador(servico.listarFila)
 export const prepararEnvio = criarControlador(servico.prepararEnvio)
 export const registrarEnvio = criarControlador(servico.registrarEnvio)
 export const cancelarMensagem = criarControlador(servico.cancelarMensagem)
+
+export const statusAutomacao = criarControlador(servico.statusAutomacao)
