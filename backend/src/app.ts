@@ -19,7 +19,7 @@ import { registrarRotasComunicacao } from './rotas/comunicacao.rotas.js'
 import { registrarRotasFinanceiro } from './rotas/financeiro.rotas.js'
 
 export async function criarAplicacao() {
-  const aplicacao = Fastify({ logger: { redact: ['req.headers.authorization', 'req.body.senha'] } })
+  const aplicacao = Fastify({ logger: { redact: ['req.headers.authorization', 'req.body.senha', 'req.body.senhaAtual', 'req.body.novaSenha'] } })
   await aplicacao.register(cors, {
     origin: process.env.CORS_ORIGIN ? [process.env.CORS_ORIGIN] : false,
   })

@@ -57,6 +57,33 @@ descrever('persistência PostgreSQL e permissões', () => {
     tokenFisioterapeuta = fisio.json().dados.token
   })
 
+  it('troca a senha própria, audita e revoga todas as sessões', async () => {
+    const aplicacao = await aplicacaoPromessa
+    const email = `senha-${sufixo}@example.test`
+    const usuario = await prisma.usuario.create({ data: {
+      nome: 'Usuário Sintético', email, senhaHash: await criarHashSenha(senha), perfil: 'RECEPCAO',
+    } })
+    const entrar = async (valor: string) => aplicacao.inject({
+      method: 'POST', url: '/api/v1/autenticacao/entrar', payload: { email, senha: valor }, remoteAddress: '127.0.0.9',
+    })
+    const primeira = (await entrar(senha)).json().dados.token as string
+    const segunda = (await entrar(senha)).json().dados.token as string
+    const cabecalho = { authorization: `Bearer ${primeira}` }
+    const errada = await aplicacao.inject({ method: 'POST', url: '/api/v1/autenticacao/alterar-senha', headers: cabecalho,
+      payload: { senhaAtual: 'Incorreta123!', novaSenha: 'NovaSenhaSintetica123!' } })
+    expect(errada.statusCode).toBe(401)
+    const alterada = await aplicacao.inject({ method: 'POST', url: '/api/v1/autenticacao/alterar-senha', headers: cabecalho,
+      payload: { senhaAtual: senha, novaSenha: 'NovaSenhaSintetica123!' } })
+    expect(alterada.statusCode).toBe(200)
+    for (const token of [primeira, segunda]) {
+      const resposta = await aplicacao.inject({ method: 'GET', url: '/api/v1/autenticacao/sessao', headers: { authorization: `Bearer ${token}` } })
+      expect(resposta.statusCode).toBe(401)
+    }
+    expect((await entrar(senha)).statusCode).toBe(401)
+    expect((await entrar('NovaSenhaSintetica123!')).statusCode).toBe(200)
+    expect(await prisma.registroAuditoria.count({ where: { usuarioId: usuario.id, acao: 'ALTERAR_SENHA' } })).toBe(1)
+  })
+
   it('persiste cadastro e bloqueia acesso clínico à lista administrativa', async () => {
     const aplicacao = await aplicacaoPromessa
     const negado = await aplicacao.inject({
@@ -203,7 +230,8 @@ descrever('persistência PostgreSQL e permissões', () => {
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { email: 'fisio-' + sufixo + '@example.test' } })
     const rota = '/api/v1/clinica/pacientes/' + pacienteId + '/prontuario'
     expect((await app.inject({ method: 'GET', url: rota, headers: fisio })).statusCode).toBe(403)
-    expect((await app.inject({ method: 'GET', url: rota, headers: admin })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: rota, headers: admin })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'POST', url: rota, headers: admin, payload: { tipo: 'EVOLUCAO', texto: 'Admin não é autor clínico' } })).statusCode).toBe(403)
     expect((await app.inject({ method: 'GET', url: rota })).statusCode).toBe(401)
     const emailRecepcao = 'recepcao-' + sufixo + '@example.test'
     await prisma.usuario.create({ data: { nome: 'Recepcao sintetica', email: emailRecepcao, senhaHash: await criarHashSenha(senha), perfil: 'RECEPCAO' } })
@@ -222,6 +250,7 @@ descrever('persistência PostgreSQL e permissões', () => {
     const autorizar = (profissionalId: string, ativo: boolean) => app.inject({ method: 'POST', url: '/api/v1/clinica/vinculos', headers: admin, payload: { profissionalId, pacienteId, ativo } })
     expect((await autorizar(profissionalIdAgenda, true)).statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: '/api/v1/clinica/pacientes', headers: fisio })).json().dados.map((p: {id:string}) => p.id)).toContain(pacienteId)
+    expect((await app.inject({ method: 'GET', url: '/api/v1/clinica/pacientes', headers: admin })).json().dados.map((p: {id:string}) => p.id)).toContain(pacienteId)
     const criado = await app.inject({ method: 'POST', url: rota, headers: fisio, payload: { tipo: 'ANAMNESE', texto: 'Registro sintetico sem dados clinicos reais' } })
     expect(criado.statusCode).toBe(201)
     const entrada = criado.json().dados
@@ -244,6 +273,7 @@ descrever('persistência PostgreSQL e permissões', () => {
     await expect(prisma.entradaProntuario.update({ where: { id: entrada.id }, data: { texto: 'Alteracao direta indevida' } })).rejects.toThrow()
     await expect(prisma.entradaProntuario.delete({ where: { id: entrada.id } })).rejects.toThrow()
     expect((await app.inject({ method: 'GET', url: rota, headers: outro })).json().dados.entradas[0].situacao).toBe('FINALIZADO')
+    expect((await app.inject({ method: 'GET', url: rota, headers: admin })).json().dados.entradas[0].situacao).toBe('FINALIZADO')
     expect((await autorizar(profissionalIdAgenda, false)).statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: rota, headers: fisio })).statusCode).toBe(403)
     expect((await app.inject({ method: 'POST', url: rota, headers: fisio, payload: { tipo: 'EVOLUCAO', texto: 'Nao autorizado' } })).statusCode).toBe(403)
@@ -292,7 +322,7 @@ descrever('persistência PostgreSQL e permissões', () => {
     expect(listagem.json().dados[0].respostas[0].respostas).toBeUndefined()
     const rota = '/api/v1/clinica/pacientes/' + pacienteId + '/prontuario'
     expect((await app.inject({ method: 'GET', url: rota, headers: fisio })).statusCode).toBe(403)
-    expect((await app.inject({ method: 'GET', url: rota, headers: admin })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: rota, headers: admin })).statusCode).toBe(200)
     expect((await app.inject({ method: 'POST', url: '/api/v1/clinica/vinculos', headers: admin, payload: { profissionalId: profissionalIdAgenda, pacienteId, ativo: true } })).statusCode).toBe(200)
     const prontuario = await app.inject({ method: 'GET', url: rota, headers: fisio })
     expect(prontuario.statusCode).toBe(200)

@@ -23,7 +23,7 @@ const rotas=[
  {grupo:'ADMINISTRAÇÃO',href:'/sistema/financeiro',nome:'Financeiro',Icon:WalletCards,perfis:admin},
  {grupo:'ADMINISTRAÇÃO',href:'/sistema/formularios',nome:'Formulários',Icon:ClipboardList,perfis:equipe},
  {grupo:'ADMINISTRAÇÃO',href:'/sistema/comunicacao',nome:'Comunicação',Icon:MessageCircle,perfis:equipe},
- {grupo:'ADMINISTRAÇÃO',href:'/sistema/prontuario',nome:'Acessos clínicos',Icon:UserRound,perfis:admin},
+ {grupo:'ADMINISTRAÇÃO',href:'/sistema/prontuario',nome:'Prontuários e acessos',Icon:UserRound,perfis:admin},
  {grupo:'ADMINISTRAÇÃO',href:'/sistema/financeiro?aba=Configurações',nome:'Configurações',Icon:Settings2,perfis:admin},
 ]
 const nomes:Record<Perfil,string>={ADMINISTRADOR:'Administrador',RECEPCAO:'Recepção',FISIOTERAPEUTA:'Fisioterapeuta'}
@@ -42,8 +42,8 @@ function Estrutura({children}:{children:ReactNode}){
  useEffect(()=>{if(!mobile)return;const fechar=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobile(false)};document.addEventListener('keydown',fechar);return()=>document.removeEventListener('keydown',fechar)},[mobile])
  useEffect(()=>{
   if(!sessao)return
-  if(sessao.perfil==='FISIOTERAPEUTA'&&caminho!=='/sistema/prontuario')router.replace('/sistema/prontuario')
-  else if(sessao.perfil==='RECEPCAO'&&['/sistema/financeiro','/sistema/prontuario'].includes(caminho))router.replace('/sistema')
+  if(sessao.perfil==='FISIOTERAPEUTA'&&!['/sistema/prontuario','/sistema/conta'].includes(caminho))router.replace('/sistema/prontuario')
+  else if(sessao.perfil==='RECEPCAO'&&['/sistema/financeiro','/sistema/prontuario','/sistema/relatorios'].includes(caminho))router.replace('/sistema')
  },[sessao,caminho,router])
  async function entrar(e:FormEvent){e.preventDefault();setCarregando(true);setErro('');try{
   const r=await api<{dados:{usuario:Sessao}}>('autenticacao/entrar','POST',{email,senha})
@@ -54,11 +54,11 @@ function Estrutura({children}:{children:ReactNode}){
  const permitidas=rotas.filter(r=>r.perfis.includes(sessao.perfil))
  const aba=params.get('aba');const alvo=caminho+(aba?'?aba='+aba:'')
  const atual=permitidas.find(r=>r.href===alvo)??permitidas.find(r=>r.href===caminho)
- const permitido=sessao.perfil==='FISIOTERAPEUTA'?caminho==='/sistema/prontuario':sessao.perfil==='RECEPCAO'?!['/sistema/financeiro','/sistema/prontuario'].includes(caminho):true
+ const permitido=sessao.perfil==='FISIOTERAPEUTA'?['/sistema/prontuario','/sistema/conta'].includes(caminho):sessao.perfil==='RECEPCAO'?!['/sistema/financeiro','/sistema/prontuario','/sistema/relatorios'].includes(caminho):true
  return <div className="m-app"><a className="m-skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a><aside id="menu-lateral" className={'m-sidebar'+(mobile?' mobile-open':'')}>
  <div className="m-brand"><img src="/instituto-muraro-logo.png" alt="Logo do Instituto Muraro"/><div><strong>Instituto Muraro</strong><span>Gestão em fisioterapia</span></div><button className="m-icon-btn sidebar-close" onClick={()=>setMobile(false)} aria-label="Fechar menu"><X size={19}/></button></div>
  <nav className="m-sidebar-nav" aria-label="Menu principal">{['PRINCIPAL','GESTÃO CLÍNICA','ADMINISTRAÇÃO'].map((grupo,i)=>{const itens=permitidas.filter(r=>r.grupo===grupo);return itens.length>0&&<div key={grupo}><span className={'m-nav-label'+(i?' second':'')}>{grupo}</span>{itens.map(({href,Icon,nome})=><Link key={href+nome} href={href} aria-current={atual?.nome===nome?"page":undefined} className={'m-nav-link'+(atual?.nome===nome?' active':'')} onClick={()=>setMobile(false)}><Icon size={19}/><span>{nome}</span>{atual?.nome===nome&&<span className="m-nav-active-dot"/>}</Link>)}</div>})}</nav>
- <div className="m-sidebar-bottom"><div className="m-demo-label"><span className="m-demo-glow"/><div><strong>Ambiente operacional</strong><small>Dados persistentes • acesso restrito</small></div></div><div className="m-sidebar-user"><span className="m-avatar small">{nomes[sessao.perfil].slice(0,2).toUpperCase()}</span><span><strong>{sessao.nome??nomes[sessao.perfil]}</strong><small>{nomes[sessao.perfil]}</small></span><button className="m-icon-btn" title="Sair" aria-label="Sair" onClick={sair}><LogOut size={18}/></button></div></div>
+ <div className="m-sidebar-bottom"><div className="m-demo-label"><span className="m-demo-glow"/><div><strong>Ambiente operacional</strong><small>Dados persistentes • acesso restrito</small></div></div><div className="m-sidebar-user"><span className="m-avatar small">{nomes[sessao.perfil].slice(0,2).toUpperCase()}</span><span><strong>{sessao.nome??nomes[sessao.perfil]}</strong><small>{nomes[sessao.perfil]}</small></span><Link className="m-icon-btn" title="Minha conta" aria-label="Minha conta e senha" href="/sistema/conta"><Settings2 size={18}/></Link><button className="m-icon-btn" title="Sair" aria-label="Sair" onClick={sair}><LogOut size={18}/></button></div></div>
  </aside>{mobile&&<button className="m-mobile-backdrop" onClick={()=>setMobile(false)} aria-label="Fechar menu"/>}
  <div className="m-main"><header className="m-topbar"><button aria-expanded={mobile} aria-controls="menu-lateral" className="m-mobile-menu" onClick={()=>setMobile(true)} aria-label="Abrir menu"><Menu size={22}/></button><div className="m-breadcrumb"><span>Instituto Muraro</span><span className="m-breadcrumb-sep">/</span><strong>{atual?.nome??'Cadastros'}</strong></div><div className="m-topbar-actions"><span className="m-online"><i/> Sessão ativa</span><div className="m-top-avatar">{nomes[sessao.perfil].slice(0,2).toUpperCase()}</div></div></header><main id="conteudo-principal" tabIndex={-1} className="m-main-inner">{erro&&<ErrorNote message={erro}/>}<div className="m-integrado">{permitido?<ContextoSessao.Provider value={sessao}><Suspense fallback={<p>Carregando módulo...</p>}>{children}</Suspense></ContextoSessao.Provider>:<p>Redirecionando...</p>}</div></main><footer className="m-footer">Instituto Muraro • Gestão em fisioterapia <span>Desenvolvimento ETH Tecnologia</span></footer></div></div>
 }

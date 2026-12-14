@@ -8,5 +8,6 @@ export function repositorioSessaoUsuario(conexao: Prisma.TransactionClient = pri
     criar: entidade.create.bind(entidade),
     buscarUnico: entidade.findUnique.bind(entidade),
     atualizar: entidade.update.bind(entidade),
+    atualizarVarios: entidade.updateMany.bind(entidade),
   }
 }

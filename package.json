@@ -11,6 +11,7 @@
     "backend:dev": "corepack pnpm --dir backend dev",
     "backend:build": "corepack pnpm --dir backend build",
     "backend:test": "corepack pnpm --dir backend test",
+    "test:e2e": "playwright test",
     "ux:lint": "node scripts/ux_lint.mjs app components/physio"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24",
     "@types/react": "^19",

@@ -29,6 +29,7 @@ export async function registrarRotasFinanceiro(app:FastifyInstance) {
   app.post('/api/v1/financeiro/comissoes', {preHandler:admin}, controlador.registrarComissao)
   app.patch('/api/v1/financeiro/comissoes/:id/pagar', {preHandler:admin}, controlador.pagarComissao)
   app.get('/api/v1/financeiro/relatorio', {preHandler:admin}, controlador.consultarRelatorio)
+    app.get('/api/v1/financeiro/relatorio/pdf', {preHandler:admin}, controlador.baixarRelatorioPdf)
   app.get('/api/v1/configuracao', {preHandler:equipe}, controlador.consultarConfiguracao)
   app.patch('/api/v1/configuracao', {preHandler:admin}, controlador.salvarConfiguracao)
 }

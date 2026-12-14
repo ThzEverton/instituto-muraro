@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { entradaAutenticacao } from '../validacoes/autenticacao.validacao.js'
+import { entradaAutenticacao, trocaSenha } from '../validacoes/autenticacao.validacao.js'
 import { cadastroPaciente, edicaoPaciente, consultaPacientes } from '../validacoes/pacientes.validacao.js'
 import { cadastroProfissional, edicaoProfissional } from '../validacoes/profissionais.validacao.js'
 import { cadastroServico, edicaoServico } from '../validacoes/servicos.validacao.js'
@@ -99,6 +99,7 @@ registrar('GET','saude','Saúde da API','Verificar disponibilidade','Confere a c
 registrar('POST','autenticacao/entrar','Autenticação','Iniciar sessão','Valida e-mail e senha e retorna token Bearer válido por oito horas. Limite de cinco tentativas por minuto.',publico,dados(z.object({ usuario: usuario.omit({email:true}).extend({perfil}), token, expiraEm: instante })),corpo(entradaAutenticacao,{email:'usuario@example.test',senha:'SENHA_FICTICIA'}),[400,401],200)
 registrar('GET','autenticacao/sessao','Autenticação','Consultar sessão','Identifica o usuário autenticado e seu perfil.',todos,dados(z.object({id,perfil})))
 registrar('POST','autenticacao/sair','Autenticação','Encerrar sessão','Revoga o token utilizado na requisição. Não exige corpo.',todos,dados(z.object({sessaoEncerrada:z.literal(true)})),undefined,[],200)
+registrar('POST','autenticacao/alterar-senha','Autenticação','Alterar a própria senha','Exige a senha atual, troca a senha e revoga todas as sessões do usuário.',todos,dados(z.object({senhaAlterada:z.literal(true),sessoesRevogadas:z.literal(true)})),corpo(trocaSenha,{senhaAtual:'SENHA_ANTIGA_FICTICIA',novaSenha:'SENHA_NOVA_FICTICIA_123'}),[400,401],200)
 
 registrar('GET','pacientes','Pacientes','Listar pacientes','Pesquisa por nome, situação e paginação.',equipe,paginado(paciente),consulta(consultaPacientes),[400])
 registrar('POST','pacientes','Pacientes','Cadastrar paciente','Valida o CPF quando informado e registra auditoria.',equipe,dados(paciente),corpo(cadastroPaciente,{nomeCompleto:'Paciente de exemplo',telefone:'11900000000'}),[400,409])
@@ -134,8 +135,8 @@ registrar('POST','clinica/contas','Acessos clínicos','Criar conta clínica','Cr
 registrar('POST','clinica/associacoes','Acessos clínicos','Associar conta existente','Vincula conta ativa de fisioterapeuta a profissional ainda sem conta.',admin,dados(z.object({profissionalId:id,usuarioId:id})),corpo(clinica.associacao,{profissionalId:idProfissional,usuarioId:'usuario_exemplo'}),[400,409])
 registrar('GET','clinica/vinculos','Acessos clínicos','Listar autorizações','Lista vínculos ativos e revogados de um profissional.',admin,lista(z.object({id,pacienteId:id,ativo:booleano,paciente:z.object({nomeCompleto:texto})})),consulta(clinica.consultaVinculos),[400])
 registrar('POST','clinica/vinculos','Acessos clínicos','Conceder ou revogar acesso','Autoriza ou revoga a consulta clínica por profissional e paciente.',admin,dados(vinculo),corpo(clinica.vinculo,{pacienteId:idPaciente,profissionalId:idProfissional,ativo:true}),[400],200)
-registrar('GET','clinica/pacientes','Prontuário','Listar pacientes autorizados','Somente pacientes com vínculo ativo; 50 por página.',fisio,z.object({dados:z.array(pacienteMinimo),total:inteiro}),consulta(clinica.consultaPacientesClinicos),[400])
-registrar('GET','clinica/pacientes/:id/prontuario','Prontuário','Consultar prontuário','Exige vínculo ativo. Retorna registros finalizados, rascunhos do próprio autor e respostas autodeclaradas. Consulta auditada.',fisio,dados(z.object({paciente:pacienteMinimo,entradas:z.array(entradaClinica),formularios:z.array(respostaClinica),usuarioId:id})))
+registrar('GET','clinica/pacientes','Prontuário','Listar pacientes clínicos','Administrador vê todos os pacientes; fisioterapeuta vê apenas pacientes com vínculo ativo. Até 50 por página.',[...admin,...fisio],z.object({dados:z.array(pacienteMinimo),total:inteiro}),consulta(clinica.consultaPacientesClinicos),[400])
+registrar('GET','clinica/pacientes/:id/prontuario','Prontuário','Consultar prontuário','Administrador consulta todos os registros, inclusive rascunhos, e questionários; fisioterapeuta exige vínculo ativo e vê registros finalizados e rascunhos próprios. Consulta auditada.',[...admin,...fisio],dados(z.object({paciente:pacienteMinimo,entradas:z.array(entradaClinica),formularios:z.array(respostaClinica),usuarioId:id})))
 registrar('POST','clinica/pacientes/:id/prontuario','Prontuário','Criar registro clínico','Cria rascunho de anamnese, avaliação, evolução ou adendo. Exige paciente ativo e vínculo.',fisio,dados(entradaClinica),corpo(clinica.entrada,{tipo:'EVOLUCAO',texto:'Registro clínico fictício para documentação.'}),[400,409])
 registrar('PATCH','clinica/pacientes/:id/prontuario/:entradaId','Prontuário','Editar ou finalizar registro','Apenas autor pode editar rascunho. Versão deve ser atual; finalização é imutável.',fisio,dados(entradaClinica),corpo(clinica.edicao,{tipo:'EVOLUCAO',texto:'Registro fictício revisado.',versao:1,finalizar:true}),[400,404,409])
 
@@ -189,6 +190,7 @@ registrar('GET','financeiro/comissoes','Financeiro — despesas e comissões','L
 registrar('POST','financeiro/comissoes','Financeiro — despesas e comissões','Registrar comissão','Percentual explícito sobre valor líquido da taxa. Uma comissão por recebimento.',admin,dados(comissaoFin),corpo(fin.comissao,{recebimentoId:'recebimento_exemplo',profissionalId:idProfissional,pontosBase:2000}),[400,409])
 registrar('PATCH','financeiro/comissoes/:id/pagar','Financeiro — despesas e comissões','Registrar repasse','Marca comissão como paga; não transfere dinheiro.',admin,dados(comissaoFin),undefined,[404,409])
 registrar('GET','financeiro/relatorio','Financeiro — relatório','Resumo de caixa','Recebimentos, estornos, taxas, despesas, repasses e saldo por período de até 367 dias. A receber refere-se a vencimentos no período.',admin,dados(relatorioFin),consulta(fin.consultaPeriodo),[400])
+registrar('GET','financeiro/relatorio/pdf','Financeiro — relatório','Baixar relatório em PDF','Arquivo PDF com o mesmo resumo de caixa da consulta JSON, por período de até 367 dias. Resposta 200: application/pdf.',admin,z.any(),consulta(fin.consultaPeriodo),[400])
 registrar('GET','configuracao','Configurações e taxas','Consultar dados da clínica','Retorna configuração ou nulo se ainda não cadastrada.',equipe,dados(configFin.nullable()))
 registrar('PATCH','configuracao','Configurações e taxas','Salvar dados da clínica','Grava nome, telefone, email e endereço.',admin,dados(configFin),corpo(fin.configuracao,{nome:'Instituto de exemplo',telefone:null,email:null,endereco:null}),[400])
 

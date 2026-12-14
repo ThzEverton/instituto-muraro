@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { origemPermitida } from '@/lib/origem-requisicao'
+import { consultarApiInterna } from '@/lib/api-interna'
 
 function rotaPermitida(caminho: string, metodo: string): boolean {
   if (/^financeiro\/(parcerias|taxas|planos|contratos|cobrancas|despesas|comissoes)$/.test(caminho)) return metodo === 'GET' || metodo === 'POST'
   if (caminho === 'financeiro/consumos') return metodo === 'POST'
-  if (caminho === 'financeiro/relatorio') return metodo === 'GET'
+  if (caminho === 'financeiro/relatorio' || caminho === 'financeiro/relatorio/pdf') return metodo === 'GET'
   if (/^financeiro\/(parcerias|planos)\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
   if (/^financeiro\/cobrancas\/[^/]+\/recebimentos$/.test(caminho)) return metodo === 'POST'
   if (/^financeiro\/(cobrancas\/[^/]+\/cancelar|recebimentos\/[^/]+\/estornar|despesas\/[^/]+\/estornar|comissoes\/[^/]+\/pagar)$/.test(caminho)) return metodo === 'PATCH'
@@ -14,6 +15,7 @@ function rotaPermitida(caminho: string, metodo: string): boolean {
   if (/^comunicacao\/(regras\/[^/]+|pacientes\/[^/]+\/autorizacao|fila\/[^/]+\/(enviada|cancelar))$/.test(caminho)) return metodo === 'PATCH'
   if (caminho === 'painel/resumo') return metodo === 'GET'
   if (caminho === 'autenticacao/entrar') return metodo === 'POST'
+  if (caminho === 'autenticacao/alterar-senha') return metodo === 'POST'
   if (caminho === 'formularios/modelos' || caminho === 'formularios/links') return metodo === 'GET' || metodo === 'POST'
   if (/^formularios\/(modelos|links)\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
   if (/^formularios\/modelos\/[^/]+\/(publicar|versao)$/.test(caminho)) return metodo === 'POST'
@@ -54,7 +56,7 @@ async function encaminhar(requisicao: NextRequest, contexto: { params: Promise<{
     return NextResponse.json({ erro: 'Autenticação obrigatória' }, { status: 401 })
   }
   try {
-    const respostaApi = await fetch(
+    const respostaApi = await consultarApiInterna(
       `${endereco}/api/v1/${partes.map(encodeURIComponent).join('/')}${requisicao.nextUrl.search}`,
       {
         method: requisicao.method,
@@ -65,7 +67,18 @@ async function encaminhar(requisicao: NextRequest, contexto: { params: Promise<{
         body: requisicao.method !== 'GET' ? await requisicao.text() : undefined,
         cache: 'no-store',
       },
+      requisicao.method,
     )
+    if (respostaApi.status === 503 && caminho !== 'saude') {
+      return NextResponse.json({ erro: 'Serviço temporariamente indisponível. Tente novamente.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
+    }
+    if (caminho === 'financeiro/relatorio/pdf' && respostaApi.ok) {
+      const resposta = new NextResponse(await respostaApi.arrayBuffer(), { status: respostaApi.status })
+      resposta.headers.set('Content-Type', 'application/pdf')
+      resposta.headers.set('Content-Disposition', respostaApi.headers.get('Content-Disposition') ?? 'attachment; filename="relatorio-financeiro.pdf"')
+      resposta.headers.set('Cache-Control', 'no-store')
+      return resposta
+    }
     const corpo = await respostaApi.json()
     if (caminho === 'autenticacao/entrar' && respostaApi.ok) {
       const resposta = NextResponse.json({ dados: { usuario: corpo.dados.usuario } })
@@ -81,10 +94,11 @@ async function encaminhar(requisicao: NextRequest, contexto: { params: Promise<{
     }
     const resposta = NextResponse.json(corpo, { status: respostaApi.status })
     if (caminho === 'autenticacao/sair') resposta.cookies.set('muraro_sessao', '', { path: '/api/sistema', maxAge: 0, httpOnly: true })
+    if (caminho === 'autenticacao/alterar-senha' && respostaApi.ok) resposta.cookies.set('muraro_sessao', '', { path: '/api/sistema', maxAge: 0, httpOnly: true })
     resposta.headers.set('Cache-Control', 'no-store')
     return resposta
   } catch {
-    return NextResponse.json({ erro: 'API indisponível' }, { status: 503 })
+    return NextResponse.json({ erro: 'Serviço temporariamente indisponível. Tente novamente.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
   }
 }
 

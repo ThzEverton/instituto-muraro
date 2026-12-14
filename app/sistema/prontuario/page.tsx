@@ -27,15 +27,16 @@ const mensagem = (e: unknown) => e instanceof Error ? e.message : 'Falha na oper
 export default function Clinica() {
   const perfil=usePerfilSessao()
   const [erro, setErro] = useState('')
+  const [abaAdmin, setAbaAdmin] = useState<'fichas' | 'acessos'>('fichas')
   async function sair() {
     try { await api('autenticacao/sair', 'POST', {}); window.location.replace('/sistema') }
     catch (e) { setErro(mensagem(e)) }
   }
   return <div className="m-modulo space-y-5">
-    <SectionHeader eyebrow="GESTÃO CLÍNICA" title={perfil === 'ADMINISTRADOR' ? 'Gestão de acessos clínicos' : 'Prontuário clínico'} description="Registros e acessos clínicos conforme perfil."/>
+    <SectionHeader eyebrow="GESTÃO CLÍNICA" title={perfil === 'ADMINISTRADOR' ? 'Prontuários e acessos clínicos' : 'Prontuário clínico'} description="Registros e acessos clínicos conforme perfil."/>
       {erro && <p role="alert" className="mb-3 ux-erro">{erro}</p>}
       {!perfil && <p>Verificando sessão...</p>}
-      {perfil === 'ADMINISTRADOR' && <Gestao />}
+      {perfil === 'ADMINISTRADOR' && <><div className="m-inline-actions" role="tablist" aria-label="Área clínica"><button type="button" role="tab" aria-selected={abaAdmin === 'fichas'} className={abaAdmin === 'fichas' ? botao : secundario} onClick={() => setAbaAdmin('fichas')}>Fichas clínicas</button><button type="button" role="tab" aria-selected={abaAdmin === 'acessos'} className={abaAdmin === 'acessos' ? botao : secundario} onClick={() => setAbaAdmin('acessos')}>Gerenciar acessos</button></div>{abaAdmin === 'fichas' ? <Prontuarios somenteLeitura /> : <Gestao />}</>}
       {perfil === 'FISIOTERAPEUTA' && <Prontuarios />}
       {perfil === 'RECEPCAO' && <p>O conteúdo clínico não está disponível para a recepção.</p>}
 
@@ -55,17 +56,19 @@ function Gestao() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [carregando, setCarregando] = useState(true)
   const [pagina, setPagina] = useState(1)
   const [totalPaginas, setTotalPaginas] = useState(1)
   async function carregar() {
+    setCarregando(true); setErro('')
     const [p,c] = await Promise.all([api<{ dados: Profissional[] }>('profissionais?ativo=true&limite=100'),api<{ dados: Conta[] }>('clinica/contas')])
-    setProfissionais(p.dados); setContas(c.dados)
+    setProfissionais(p.dados); setContas(c.dados); setCarregando(false)
   }
   async function buscarPacientes(numero = 1) {
     const r = await api<{ dados: Paciente[]; paginacao: { totalPaginas: number } }>('pacientes?' + new URLSearchParams({ ativo: 'true', busca, limite: '20', pagina: String(numero) }))
     setPacientes(r.dados); setPagina(numero); setTotalPaginas(Math.max(1,r.paginacao.totalPaginas)); setPacienteId('')
   }
-  useEffect(() => { carregar().catch(e => setErro(mensagem(e))) }, [])
+  useEffect(() => { carregar().catch(e => {setErro(mensagem(e));setCarregando(false)}) }, [])
   useEffect(() => {
     setVinculos([]); setUsuarioId(''); setSenha(''); setEmail('')
     if (!profissionalId) return
@@ -81,10 +84,10 @@ function Gestao() {
   }
   const profissional = profissionais.find(p => p.id === profissionalId)
   return <section className="space-y-6 m-card">
-    <div className="m-clinical-notice"><div><strong>Controle de acesso clínico</strong><p>1. Escolha um profissional. 2. Crie ou associe sua conta. 3. Autorize apenas os pacientes que ele atende. Administradores não acessam o conteúdo dos prontuários.</p></div></div>
-    {erro && <p role="alert" className="text-sm ux-erro">{erro}</p>}
-    <label className="block text-sm">Profissional<select className={campo} value={profissionalId} disabled={ocupado} onChange={e => setProfissionalId(e.target.value)}><option value="">Selecione</option>{profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-    {!profissional&&<Empty title="Selecione um fisioterapeuta" description="Escolha um profissional para administrar sua conta e os vínculos com pacientes."/>}
+    <div className="m-clinical-notice"><div><strong>Controle de acesso clínico</strong><p>1. Escolha um profissional. 2. Crie ou associe sua conta. 3. Autorize apenas os pacientes que ele atende. Consultas administrativas ao prontuário são auditadas.</p></div></div>
+    {erro && <div role="alert" className="text-sm ux-erro">{erro} <button type="button" className={secundario} onClick={() => carregar().catch(e => {setErro(mensagem(e));setCarregando(false)})}>Tentar novamente</button></div>}
+    {carregando ? <p>Carregando profissionais...</p> : <><label className="block text-sm">Profissional<select className={campo} value={profissionalId} disabled={ocupado || profissionais.length === 0} onChange={e => setProfissionalId(e.target.value)}><option value="">Selecione</option>{profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
+    {!profissional && (profissionais.length === 0 && !erro ? <div className="space-y-4"><Empty title="Nenhum fisioterapeuta cadastrado" description="Cadastre um profissional para configurar a conta e os vínculos clínicos."/><Link className={botao} href="/sistema/profissionais">Cadastrar fisioterapeuta</Link></div> : <Empty title="Selecione um fisioterapeuta" description="Escolha um profissional para administrar sua conta e os vínculos com pacientes."/>)}
     {profissional && <>
       <div className="space-y-3 rounded-xl border p-4">
         <h2 className="font-semibold">Conta de acesso</h2>
@@ -108,11 +111,11 @@ function Gestao() {
         <button className={botao} disabled={!pacienteId || ocupado} onClick={() => executar(() => api('clinica/vinculos','POST',{ pacienteId,profissionalId,ativo:true }))}>Autorizar acesso</button>
         <ul className="divide-y">{vinculos.map(v => <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><span>{v.paciente.nomeCompleto} <small>({v.ativo ? 'Autorizado' : 'Revogado'})</small></span><button className={secundario} disabled={ocupado} onClick={() => {if (window.confirm(v.ativo ? 'Revogar acesso a este paciente?' : 'Reativar acesso?')) void executar(() => api('clinica/vinculos','POST',{ pacienteId:v.pacienteId,profissionalId,ativo:!v.ativo }))}}>{v.ativo ? 'Revogar' : 'Reativar'}</button></li>)}</ul>
       </div>
-    </>}
+    </>}</>}
   </section>
 }
 
-function Prontuarios() {
+function Prontuarios({somenteLeitura = false}: {somenteLeitura?: boolean}) {
   const [pacientes,setPacientes] = useState<Paciente[]>([])
   const [busca,setBusca] = useState('')
   const [pagina,setPagina] = useState(1)
@@ -155,7 +158,7 @@ function Prontuarios() {
     finally {setOcupado(false)}
   }
   return <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-    <aside className="m-card space-y-3 m-clinical-patients"><h2 className="font-semibold">Meus pacientes</h2>
+    <aside className="m-card space-y-3 m-clinical-patients"><h2 className="font-semibold">{somenteLeitura ? 'Pacientes' : 'Meus pacientes'}</h2>
       <form className="flex gap-2" onSubmit={e => {e.preventDefault(); buscar().catch(e => setErro(mensagem(e)))}}><input className="min-w-0 flex-1 rounded-lg border p-2" placeholder="Nome" value={busca} onChange={e => setBusca(e.target.value)}/><button className={secundario}>Buscar</button></form>
       {pacientes.map(p => <button key={p.id} disabled={ocupado} className={'block w-full rounded-lg border p-3 text-left text-sm ' + (p.id === id ? 'ux-borda-selecao ux-selecao' : '')} onClick={() => abrir(p.id)}>{p.nomeCompleto}{!p.ativo && ' (inativo)'}</button>)}
       {!pacientes.length && <Empty title="Nenhum paciente encontrado" description="Verifique a pesquisa ou solicite ao administrador o vínculo clínico."/>}
@@ -166,7 +169,8 @@ function Prontuarios() {
       {!prontuario && <Empty title="Selecione um paciente" description="Escolha um paciente autorizado para consultar ou registrar o acompanhamento clínico."/>}
       {prontuario && <>
         <h2 className="text-xl font-semibold">{prontuario.paciente.nomeCompleto}</h2>
-        {prontuario.paciente.ativo && <form onSubmit={(e:FormEvent) => {e.preventDefault(); void salvar(false)}} className="space-y-3 rounded-xl border p-4">
+        {somenteLeitura && <p className="text-sm ux-secundario">Consulta administrativa auditada. Registros clínicos são criados e finalizados pela conta do profissional responsável.</p>}
+        {prontuario.paciente.ativo && !somenteLeitura && <form onSubmit={(e:FormEvent) => {e.preventDefault(); void salvar(false)}} className="space-y-3 rounded-xl border p-4">
           <h3 className="font-semibold">{edicao ? 'Editar rascunho' : 'Novo registro clínico'}</h3>
           <label className="block text-sm">Tipo<select className={campo} value={tipo} disabled={ocupado} onChange={e => setTipo(e.target.value)}>{tipos.map(t => <option key={t[0]} value={t[0]}>{t[1]}</option>)}</select></label>
           <label className="block text-sm">Registro<textarea required maxLength={30000} rows={7} className={campo} value={texto} disabled={ocupado} onChange={e => setTexto(e.target.value)} placeholder="Registre as informações clínicas pertinentes ao atendimento."/></label>
@@ -184,7 +188,7 @@ function Prontuarios() {
           <div className="flex flex-wrap justify-between gap-2"><strong>{tipos.find(t => t[0] === item.tipo)?.[1]}</strong><Badge tone={item.situacao==="FINALIZADO"?"green":"amber"}>{item.situacao==="FINALIZADO"?"Finalizado":"Rascunho"}</Badge></div>
           <p className="mt-1 text-xs ux-secundario">{item.autorNome ?? 'Autor cadastrado'} {item.autorRegistro && ' · ' + item.autorRegistro} · {new Date(item.finalizadaEm ?? item.criadaEm).toLocaleString('pt-BR')}</p>
           <p className="mt-3 whitespace-pre-wrap break-words text-sm">{item.texto}</p>
-          {item.situacao === 'RASCUNHO' && item.autorId === prontuario.usuarioId && prontuario.paciente.ativo && <button disabled={ocupado} className="mt-3 text-sm ux-link underline" onClick={() => {setEdicao(item);setTipo(item.tipo);setTexto(item.texto)}}>Editar rascunho</button>}
+          {!somenteLeitura && item.situacao === 'RASCUNHO' && item.autorId === prontuario.usuarioId && prontuario.paciente.ativo && <button disabled={ocupado} className="mt-3 text-sm ux-link underline" onClick={() => {setEdicao(item);setTipo(item.tipo);setTexto(item.texto)}}>Editar rascunho</button>}
         </article>)}
         {!prontuario.entradas.length && <p className="text-sm ux-secundario">Nenhum registro clínico disponível.</p>}
       </>}

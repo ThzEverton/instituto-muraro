@@ -1,5 +1,19 @@
 import { criarControlador } from './adaptador.controlador.js'
 import * as servico from '../servicos/financeiro.servico.js'
+import { ResultadoOperacao } from '../tipos/operacao.js'
+import { gerarRelatorioFinanceiroPdf } from '../utilitarios/relatorio-pdf.js'
+import type { RequisicaoAutenticada } from '../tipos/requisicao.js'
+import type { FastifyReply } from 'fastify'
+
+export async function baixarRelatorioPdf(req: RequisicaoAutenticada, res: FastifyReply) {
+  res.header('Cache-Control', 'no-store')
+  const resposta = await servico.consultarRelatorio({ corpo: req.body, consulta: req.query, parametros: req.params, identidade: req.identidade })
+  if (resposta instanceof ResultadoOperacao) return res.code(resposta.status).send(resposta.corpo)
+  const pdf = await gerarRelatorioFinanceiroPdf(resposta.dados)
+  res.header('Content-Type', 'application/pdf')
+  res.header('Content-Disposition', `attachment; filename="relatorio-financeiro-${resposta.dados.inicio}-a-${resposta.dados.fim}.pdf"`)
+  return res.send(Buffer.from(pdf))
+}
 
 export const listarParcerias = criarControlador(servico.listarParcerias)
 export const criarParceria = criarControlador(servico.criarParceria)

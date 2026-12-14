@@ -12,4 +12,8 @@ export async function registrarRotasAutenticacao(aplicacao: FastifyInstance) {
   aplicacao.post('/api/v1/autenticacao/sair', {
     preHandler: exigirPerfis(['ADMINISTRADOR', 'RECEPCAO', 'FISIOTERAPEUTA']),
   }, controlador.sair)
+  aplicacao.post('/api/v1/autenticacao/alterar-senha', {
+    preHandler: exigirPerfis(['ADMINISTRADOR', 'RECEPCAO', 'FISIOTERAPEUTA']),
+    config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
+  }, controlador.alterarSenha)
 }

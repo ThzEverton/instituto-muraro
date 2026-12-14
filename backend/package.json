@@ -11,5 +11,8 @@
     "administrador:criar": "tsx src/utilitarios/criar-administrador.ts",
     "test": "vitest run tests",
     "comunicacao:gerar": "tsx src/utilitarios/gerar-fila.ts"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
   }
 }

@@ -112,7 +112,7 @@ export async function listarPacientesClinicos(req: EntradaOperacao) {
     const v = consultaPacientesClinicos.safeParse(req.consulta)
     if (!v.success) return retornarResultado(400, { erro: 'Consulta invalida' })
     const where: Prisma.PacienteWhereInput = {
-      vinculosClinicos: { some: { ativo: true, profissional: { usuarioId: req.identidade!.id, ativo: true } } },
+      ...(req.identidade!.perfil === 'FISIOTERAPEUTA' ? { vinculosClinicos: { some: { ativo: true, profissional: { usuarioId: req.identidade!.id, ativo: true } } } } : {}),
       ...(v.data.busca ? { nomeCompleto: { contains: v.data.busca, mode: 'insensitive' } } : {}),
     }
     const [total, dados] = await emTransacao([
@@ -127,10 +127,10 @@ export async function consultarProntuario(req: EntradaOperacao) {
     try {
       const dados = await emTransacao(async t => {
         await travaPaciente(t, id)
-        await acesso(t, req.identidade!.id, id)
+        if (req.identidade!.perfil === 'FISIOTERAPEUTA') await acesso(t, req.identidade!.id, id)
         const paciente = await repositorioPaciente(t).buscarUnicoOuFalhar({ where: { id }, select: { id: true, nomeCompleto: true, ativo: true } })
         const entradas = await repositorioEntradaProntuario(t).listar({ where: { prontuario: { pacienteId: id },
-          OR: [{ situacao: 'FINALIZADO' }, { autorId: req.identidade!.id }] }, select: camposEntrada, orderBy: { criadaEm: 'desc' } })
+          ...(req.identidade!.perfil === 'FISIOTERAPEUTA' ? { OR: [{ situacao: 'FINALIZADO' as const }, { autorId: req.identidade!.id }] } : {}) }, select: camposEntrada, orderBy: { criadaEm: 'desc' } })
         await auditoria(t, req.identidade!.id, 'CONSULTAR_PRONTUARIO', 'paciente', id)
         const formularios = await repositorioRespostaFormulario(t).listar({ where: { link: { pacienteId: id } },
           select: { id: true, respostas: true, enviadaEm: true, link: { select: { agendamentoId: true, modelo: { select: { titulo: true, versao: true, perguntas: true } } } } }, orderBy: { enviadaEm: 'desc' } })
