@@ -1,5 +1,9 @@
 # Matriz do escopo contratado
 
+Atualização de 14/12/2026: FF02 permite consulta de todo o prontuário pelo ADMINISTRADOR, com auditoria; escrita clínica continua com o fisioterapeuta vinculado. Testes de permissão e consulta passaram em PostgreSQL isolado. FF02 segue parcial até homologação visual, anexos privados e critérios clínicos.
+
+Atualização de 14/12/2026: FB04 ganhou troca da própria senha, auditoria e revogação de sessões. O teste de integração passou em PostgreSQL isolado; FB04 continua parcial e a contagem de funcionalidades concluídas não muda.
+
 Status: **parcialmente implementada** significa somente protótipo ou parte do fluxo; nenhuma linha está testada ou homologada de ponta a ponta. Prioridade P0/P1. Critério comum de aceite: interface, backend, PostgreSQL, autorização, validação, erros, integração, testes e documentação em português.
 
 | Código | Classe | Módulo / descrição | Prioridade | Status | Dependência | Arquivos atuais | Issue | Testes atuais | Critério adicional / bloqueio |
@@ -18,7 +22,7 @@ Status: **parcialmente implementada** significa somente protótipo ou parte do f
 | FF05 | FF | Financeiro e comissões | P1 | Parcialmente implementada | FB05, FB06 | `app/sistema/`, `backend/src/servidor.ts` | #19, #20 | Nenhum real | Saldos, estornos e repasses auditáveis; regras a validar |
 | FF06 | FF | Migração e implantação assistida | P1 | Não iniciada | Demais FF | `docs/ROADMAP.md` | #32 | Nenhum | Migração controlada; hospedagem indefinida |
 | FS01 | FS | WhatsApp e automações | P1 | Parcialmente implementada | FF01, FF03, FF04 | `app/page.tsx` | Lacuna a revisar | Nenhum | Escopo contratado sem API oficial; canal/provedor a definir |
-| FS02 | FS | Painel e relatórios | P1 | Parcialmente implementada | FF05 | `app/page.tsx` | #24 | Nenhum real | Totais reconciliados e critérios contábeis validados |
+| FS02 | FS | Painel e relatórios | P1 | Parcialmente implementada | FF05 | `app/page.tsx` | #24 | Nenhum real | Relatório financeiro por período e PDF implementados; critérios contábeis e homologação pendentes |
 
 ## Desenvolvimento, testes e homologação
 

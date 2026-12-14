@@ -1,5 +1,21 @@
 # Relatório de testes
 
+## Consulta administrativa de prontuários — 14/12/2026
+
+- `TESTAR_POSTGRES=1 corepack pnpm --dir backend test`: 28/28 testes aprovados em PostgreSQL local isolado. A primeira execução falhou por limite de tentativas de login compartilhado no teste novo; após isolar o endereço de origem do teste, a suíte passou.
+- `corepack pnpm --dir backend build` e `corepack pnpm typecheck`: aprovados.
+- API local após reinício: administrador listou pacientes e consultou ficha com 3 entradas e 1 questionário fictícios; `/sistema/prontuario` respondeu HTTP 200.
+- Interface não conferida visualmente em navegador nesta etapa.
+
+## Segurança de conta — 14/12/2026
+
+- `corepack pnpm --dir backend build`: aprovado.
+- `corepack pnpm typecheck`: aprovado.
+- `corepack pnpm --dir backend test`: 15 testes aprovados e 13 ignorados, incluindo os de integração por ausência de `TESTAR_POSTGRES=1`.
+- Teste de integração novo cobre senha atual inválida, revogação de duas sessões, rejeição da senha antiga, acesso com a nova senha e auditoria; ainda não executado com PostgreSQL.
+- Tela `/sistema/conta` não foi conferida visualmente em navegador nesta etapa.
+- O Docker local não respondeu (`dockerDesktopLinuxEngine` indisponível); por isso não foi criado PostgreSQL descartável para executar o teste de integração.
+
 Data: 26/11/2026. O teste existente `backend/tests/api.test.ts` cobre health, cadastro/inativação em memória e conflito de agenda em memória. Ele não comprova banco, autenticação, permissões, concorrência, restauração ou integração entre navegadores. Resultados da execução desta etapa devem ser registrados abaixo após execução; não inferir aprovação a partir do CI histórico.
 
 ## Execução local desta etapa
@@ -46,3 +62,14 @@ Não houve teste visual da interface em navegador nem simulação de operações
 - PostgreSQL descartável: 9/9 migrações aplicadas, 22/22 testes aprovados (12 integração, 4 fundação, 4 documentação incluindo tema Swagger preexistente, 2 arquitetura). Sem escrita no banco local existente.
 - Build backend, typecheck frontend e UX Guardrails aprovados. API, Swagger e sistema local responderam HTTP 200; Swagger com 82 operações. Teste de navegador completo anterior não foi repetido nesta refatoração; testes de integração exercitam os contratos e persistência. Repositórios oferecem acesso tipado; algumas projeções e filtros permanecem nos serviços. A refatoração não resolve por si só timeout, performance ou homologação clínica.
 - Alterações de tema Swagger que já estavam presentes na árvore local foram preservadas e verificadas. Backup das alterações preexistentes e scripts de transformação fora do repositório.
+
+## Relatórios — 08/12/2026
+
+- Build backend e typecheck frontend passaram.
+- Vitest: 11 testes passaram; 12 testes de integração com PostgreSQL foram ignorados por ausência de TESTAR_POSTGRES=1. Teste novo confirmou cabeçalho PDF e carregamento de uma página via pdf-lib. Swagger incluiu a rota de PDF.
+- Não houve teste de navegador nem teste do download com sessão e PostgreSQL nesta etapa.
+- Ajuste de interface: botão de PDF movido para o resumo Financeiro; typecheck passou após a mudança. Conferência visual manual pendente.
+- PDF redesenhado: build backend e teste do gerador passaram; download autenticado respondeu HTTP 200 (application/pdf), uma página A4 renderizada e inspecionada visualmente. Valores reais não utilizados.
+- Acessos clínicos: API e proxy de saúde responderam 200; login administrativo, lista de profissionais e lista de contas responderam 200. Banco de teste retornou listas vazias. Typecheck frontend passou após o ajuste de estados da tela.
+- Resiliência do proxy: 3 testes passaram (GET repetido após falha transitória, POST sem repetição, 403 preservado); typecheck passou. Login e rota de acessos clínicos responderam 200 pelo proxy após o ajuste. Recuperação sob falha real do processo ainda requer ensaio em ambiente de homologação.
+- Fluxo de pré-consulta com dados sintéticos em PostgreSQL isolado: cadastro, agendamento, publicação, emissão, consulta pública, envio, status Respondido e leitura no prontuário pelo fisioterapeuta passaram. Link usado retornou 410; segundo link pendente retornou 200; página pública respondeu 200. Interface visual e preenchimento manual pelo usuário permanecem para validação.

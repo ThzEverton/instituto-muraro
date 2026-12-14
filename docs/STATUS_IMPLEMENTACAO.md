@@ -1,5 +1,13 @@
 # Estado da implementação — 26/11/2026
 
+## Consulta administrativa de prontuários — 14/12/2026
+
+O perfil ADMINISTRADOR pode listar todos os pacientes e consultar prontuários, questionários respondidos, registros finalizados e rascunhos pela mesma sessão. A interface `/sistema/prontuario` oferece abas de fichas e gestão de acessos. Consultas continuam auditadas. A criação e finalização de registros permanecem restritas ao fisioterapeuta para preservar autoria clínica. RECEPCAO continua sem acesso. Build backend, tipagem frontend e 28 testes com PostgreSQL local isolado passaram. Acesso administrativo conferido via API local com registros fictícios. Homologação clínica e visual ainda pendentes.
+
+## Segurança de conta — 14/12/2026
+
+Adicionada troca da própria senha em `/sistema/conta` e `/api/v1/autenticacao/alterar-senha`. A API verifica a senha atual, exige nova senha de 12 a 128 caracteres diferente da anterior, registra auditoria e revoga todas as sessões na mesma transação. O proxy remove o cookie após sucesso. Build do backend, tipagem do frontend e testes com PostgreSQL isolado passaram. Recuperação administrativa e troca obrigatória da senha inicial continuam pendentes; a etapa de segurança não está concluída.
+
 ## Auditoria
 
 Branch de trabalho: `feature/fundacao-portugues-auditoria`, criada de `develop` (`8bb0aa1`). `main`, `qa` e `feature/backend-prisma-foundation` existem localmente e no remoto. A PR [#34](https://github.com/ThzEverton/instituto-muraro/pull/34) segue aberta em rascunho contra `develop`; seu próprio texto declara falta de banco real, RBAC e backups. Não houve merge.
@@ -92,3 +100,12 @@ A descrição inicial deste documento é histórica. A API demonstrativa em mem�
 ## Refatoração MVC
 
 A estrutura vertical anterior foi substituída por MVC horizontal. Os endpoints, schema, migrações e regras existentes foram preservados; detalhes em docs/ARCHITECTURE.md. A arquitetura não equivale à homologação de produção.
+
+## Relatórios — 08/12/2026
+
+- FS02 permanece parcial. O resumo em /sistema/financeiro oferece o botão de PDF para o período aplicado pela rota autenticada /api/v1/financeiro/relatorio/pdf. A rota /sistema/relatorios redireciona para Financeiro. O mesmo serviço calcula JSON e PDF; acesso somente ADMINISTRADOR. Não foram criados relatórios clínicos.
+- Pendem homologação dos critérios contábeis e teste integrado com PostgreSQL nesta etapa.
+- PDF financeiro redesenhado com cabeçalho, saldo e a receber em destaque, composição do caixa e critério de leitura. Modelo de uma página conferido por renderização local com dados sintéticos.
+- Acessos clínicos: tela agora distingue carregamento, erro transitório e ausência de profissionais no banco de teste; oferece nova tentativa e acesso ao cadastro de fisioterapeutas.
+- Resiliência da API interna: leituras GET têm uma nova tentativa limitada para falhas de conexão e HTTP 502/503/504; escritas não são repetidas. Falha persistente retorna 503 com mensagem clara e sem cache. A implantação ainda precisa de supervisor de processos, health check e monitoramento configurados na hospedagem escolhida.
+- Cenário de homologação local (dados inteiramente fictícios, PostgreSQL isolado): paciente, fisioterapeuta com conta, vínculo clínico, serviço, dois agendamentos e modelo publicado criados. Um link foi respondido e outro permanece pendente para teste manual. Isto não conclui a homologação do módulo.
