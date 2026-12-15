@@ -1,5 +1,9 @@
 # Matriz do escopo contratado
 
+## Prévia de avaliação — 15/12/2026
+
+FF06 conta com prévia temporária no Render, sem migração clínica ou aceite. FF01 teve o proxy ajustado para salas e cancelamento de série. Contagem de conclusão mantida.
+
 Atualização de 15/12/2026: FF01 recebeu edição/inativação de salas, cancelamento de série futura e proteção ao alterar expediente; teste de integração e homologação visual pendentes. FF02/FF03 e FF04/FF05 seguem parciais: critérios clínicos, identificação de respondente, Pilates, divisão de repasses, renovação e estorno precisam de validação funcional e, onde aplicável, decisão da clínica. Nenhuma contagem de conclusão foi alterada.
 
 Atualização de 14/12/2026: FF02 permite consulta de todo o prontuário pelo ADMINISTRADOR, com auditoria; escrita clínica continua com o fisioterapeuta vinculado. Testes de permissão e consulta passaram em PostgreSQL isolado. FF02 segue parcial até homologação visual, anexos privados e critérios clínicos.

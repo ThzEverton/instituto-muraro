@@ -1,5 +1,9 @@
 # Estado da implementação — 26/11/2026
 
+## Prévia de avaliação — 15/12/2026
+
+Prévia gratuita publicada em https://muraro-previa-asd7.onrender.com/sistema com API local ao serviço e PostgreSQL isolado. Banco expira em 14/01/2027. Senha inicial no painel Render, variável SENHA_INICIAL_PREVIA. Usar somente dados fictícios.
+
 ## Recorte funcional do MVP — 15/12/2026
 
 Agenda: adicionadas edição e inativação de salas pela interface e API, cancelamento dos atendimentos futuros de uma série pela interface e API, e recusa de alteração de expediente que deixaria atendimentos futuros fora do horário. O histórico de agendamentos permanece. A implementação ainda precisa de teste de integração com PostgreSQL e verificação visual. A etapa não foi marcada como concluída.

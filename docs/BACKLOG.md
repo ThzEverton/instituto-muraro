@@ -1,5 +1,9 @@
 # Backlog priorizado
 
+## Prévia de avaliação — 15/12/2026
+
+Validar login, cadastrar paciente fictício e conferir em nova sessão. Planejar fim da avaliação antes da expiração do banco.
+
 ## Recorte do MVP — 15/12/2026
 
 - FF01: testar com PostgreSQL e no navegador a edição/inativação de salas, cancelamento de série futura e alteração de expediente com agendamentos existentes. Revisar concorrência entre criação de agendamento e alteração de expediente.

@@ -1,5 +1,9 @@
 # Relatório de testes
 
+## Prévia de avaliação — 15/12/2026
+
+Render publicou 52524b8 após corrigir a opção --prod=false rejeitada pelo pnpm. Migrações aplicadas. HTTP 200 em /sistema e /api/sistema/saude (operacional), 401 em /api/sistema/pacientes sem sessão. Login e gravação autenticada ainda não verificados.
+
 ## Recorte funcional do MVP — 15/12/2026
 
 - `corepack pnpm --dir backend build`: aprovado.
