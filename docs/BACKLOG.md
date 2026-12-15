@@ -2,6 +2,8 @@
 
 ## Prévia de avaliação — 15/12/2026
 
+Conferir permissões nas telas com os três perfis e vincular pacientes fictícios para testar o prontuário.
+
 Validar login, cadastrar paciente fictício e conferir em nova sessão. Planejar fim da avaliação antes da expiração do banco.
 
 ## Recorte do MVP — 15/12/2026

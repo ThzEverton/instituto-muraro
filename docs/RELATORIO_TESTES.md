@@ -2,6 +2,8 @@
 
 ## Prévia de avaliação — 15/12/2026
 
+Versão 4e3c307 no Render. Login confirmou os três perfis. Sessão e saída com objeto JSON vazio retornaram 200 para cada conta. Saída sem corpo retornou 500. Houve 429 por limite de login e a repetição após espera passou. Sem teste visual.
+
 Render publicou 52524b8 após corrigir a opção --prod=false rejeitada pelo pnpm. Migrações aplicadas. HTTP 200 em /sistema e /api/sistema/saude (operacional), 401 em /api/sistema/pacientes sem sessão. Login e gravação autenticada ainda não verificados.
 
 ## Recorte funcional do MVP — 15/12/2026

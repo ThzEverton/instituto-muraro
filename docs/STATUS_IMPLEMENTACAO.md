@@ -2,6 +2,8 @@
 
 ## Prévia de avaliação — 15/12/2026
 
+Três contas individuais provisionadas na prévia com senhas distintas, profissional fictício e preservação da conta original.
+
 Prévia gratuita publicada em https://muraro-previa-asd7.onrender.com/sistema com API local ao serviço e PostgreSQL isolado. Banco expira em 14/01/2027. Senha inicial no painel Render, variável SENHA_INICIAL_PREVIA. Usar somente dados fictícios.
 
 ## Recorte funcional do MVP — 15/12/2026

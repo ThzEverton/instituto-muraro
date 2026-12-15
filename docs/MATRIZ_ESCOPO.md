@@ -2,6 +2,8 @@
 
 ## Prévia de avaliação — 15/12/2026
 
+FB04 permanece parcial. Login e sessão dos três perfis conferidos na prévia.
+
 FF06 conta com prévia temporária no Render, sem migração clínica ou aceite. FF01 teve o proxy ajustado para salas e cancelamento de série. Contagem de conclusão mantida.
 
 Atualização de 15/12/2026: FF01 recebeu edição/inativação de salas, cancelamento de série futura e proteção ao alterar expediente; teste de integração e homologação visual pendentes. FF02/FF03 e FF04/FF05 seguem parciais: critérios clínicos, identificação de respondente, Pilates, divisão de repasses, renovação e estorno precisam de validação funcional e, onde aplicável, decisão da clínica. Nenhuma contagem de conclusão foi alterada.
