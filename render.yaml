@@ -15,7 +15,7 @@ services:
     buildCommand: |
       set -e
       npm install --prefix backend --no-audit --no-fund
-      npx -y pnpm@12.3.4 install --frozen-lockfile --prod=false
+      NODE_ENV=development npx -y pnpm@12.3.4 install --frozen-lockfile
       node_modules/.bin/prisma generate --schema backend/prisma/schema.prisma
       node_modules/.bin/tsc -p backend/tsconfig.json
       node_modules/.bin/next build
