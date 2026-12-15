@@ -1,0 +1,36 @@
+databases:
+  - name: muraro-avaliacao
+    plan: free
+    region: virginia
+    ipAllowList: []
+    postgresMajorVersion: "16"
+services:
+  - type: web
+    name: muraro-previa
+    runtime: node
+    region: virginia
+    branch: feature/previa-muraro
+    plan: free
+    autoDeployTrigger: off
+    buildCommand: |
+      set -e
+      npm install --prefix backend --no-audit --no-fund
+      npx -y pnpm@12.3.4 install --frozen-lockfile --prod=false
+      node_modules/.bin/prisma generate --schema backend/prisma/schema.prisma
+      node_modules/.bin/tsc -p backend/tsconfig.json
+      node_modules/.bin/next build
+    startCommand: bash scripts/iniciar-previa.sh
+    healthCheckPath: /api/sistema/saude
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: muraro-avaliacao
+          property: connectionString
+      - key: SENHA_INICIAL_PREVIA
+        generateValue: true
+      - key: MURARO_COMUNICACAO_MODO
+        value: manual
+      - key: MURARO_RENOVACAO_AUTOMATICA
+        value: "false"

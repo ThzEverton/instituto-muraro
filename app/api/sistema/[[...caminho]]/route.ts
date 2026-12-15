@@ -40,6 +40,7 @@ function rotaPermitida(caminho: string, metodo: string): boolean {
   if (/^agenda\/ausencias\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
   if (caminho === 'agendamentos/serie') return metodo === 'POST'
   if (caminho === 'salas') return metodo === 'GET' || metodo === 'POST'
+  if (/^(salas\/[^/]+|agendamentos\/serie\/[^/]+\/cancelar)$/.test(caminho)) return metodo === 'PATCH'
   if (caminho === 'agendamentos') return metodo === 'GET' || metodo === 'POST'
   if (caminho === 'agenda/disponibilidade' || caminho === 'agenda/bloqueios') return metodo === 'GET' || (caminho === 'agenda/bloqueios' && metodo === 'POST')
   if (/^agenda\/bloqueios\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
