@@ -1,5 +1,11 @@
 # Estado da implementação — 26/11/2026
 
+## Recorte funcional do MVP — 15/12/2026
+
+Agenda: adicionadas edição e inativação de salas pela interface e API, cancelamento dos atendimentos futuros de uma série pela interface e API, e recusa de alteração de expediente que deixaria atendimentos futuros fora do horário. O histórico de agendamentos permanece. A implementação ainda precisa de teste de integração com PostgreSQL e verificação visual. A etapa não foi marcada como concluída.
+
+Prontuário, pré-consulta e financeiro: modelo pélvico, identificação de respondente, divisão de repasses e política de estorno de comissão paga aguardam regras da clínica. Fluxos existentes de Pilates, sessões compartilhadas e renovação autorizada precisam de homologação funcional específica.
+
 ## Consulta administrativa de prontuários — 14/12/2026
 
 O perfil ADMINISTRADOR pode listar todos os pacientes e consultar prontuários, questionários respondidos, registros finalizados e rascunhos pela mesma sessão. A interface `/sistema/prontuario` oferece abas de fichas e gestão de acessos. Consultas continuam auditadas. A criação e finalização de registros permanecem restritas ao fisioterapeuta para preservar autoria clínica. RECEPCAO continua sem acesso. Build backend, tipagem frontend e 28 testes com PostgreSQL local isolado passaram. Acesso administrativo conferido via API local com registros fictícios. Homologação clínica e visual ainda pendentes.

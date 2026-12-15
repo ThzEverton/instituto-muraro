@@ -16,7 +16,7 @@ import { repositorioServico } from '../repositorios/servico.repositorio.js'
 import { emTransacao } from '../repositorios/transacao.repositorio.js'
 import { resultado as retornarResultado, type EntradaOperacao } from '../tipos/operacao.js'
 import { Prisma, type SituacaoAgendamento } from '@prisma/client'
-import { consultaMinhaAgenda, consultaAgenda, consultaDisponibilidade, dataLocal, edicaoAgendamento, entradaAgendamento, entradaBloqueio, entradaSala, entradaSerie, entradaAusencia, diasDoPeriodo, inicioDiaLocal, diaSeguinte } from '../validacoes/agenda.validacao.js'
+import { consultaMinhaAgenda, consultaAgenda, consultaDisponibilidade, dataLocal, edicaoAgendamento, entradaAgendamento, entradaBloqueio, entradaSala, edicaoSala, entradaSerie, entradaAusencia, diasDoPeriodo, inicioDiaLocal, diaSeguinte } from '../validacoes/agenda.validacao.js'
 
 const situacoesOcupadas: SituacaoAgendamento[] = [
   'AGENDADO', 'AGUARDANDO_CONFIRMACAO', 'CONFIRMADO', 'EM_ATENDIMENTO',
@@ -218,6 +218,49 @@ export async function criarSala(requisicao: EntradaOperacao) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return retornarResultado(409, { erro: 'Nome de sala ja cadastrado' })
       throw e
     }
+}
+
+export async function atualizarSala(requisicao: EntradaOperacao) {
+  const r = edicaoSala.safeParse(requisicao.corpo)
+  if (!r.success) return retornarResultado(400, { erro: 'Alterações da sala inválidas' })
+  const { id } = requisicao.parametros as { id: string }
+  try {
+    return await emTransacao(async t => {
+      const atual = await repositorioSala(t).buscarUnico({ where: { id } })
+      if (!atual) return retornarResultado(404, { erro: 'Sala não encontrada' })
+      if (r.data.ativo === false || (r.data.capacidade !== undefined && r.data.capacidade < atual.capacidade)) {
+        const pendente = await repositorioAgendamento(t).buscarPrimeiro({ where: {
+          salaId: id, inicioEm: { gte: new Date() }, situacao: { in: situacoesOcupadas },
+        } })
+        if (pendente) return retornarResultado(409, { erro: 'Sala possui atendimentos futuros. Reagende ou cancele antes de inativar ou reduzir a capacidade.' })
+      }
+      const sala = await repositorioSala(t).atualizar({ where: { id }, data: r.data })
+      await repositorioRegistroAuditoria(t).criar({ data: { usuarioId: requisicao.identidade!.id, acao: 'ATUALIZAR', entidade: 'sala', entidadeId: id } })
+      return { dados: sala }
+    })
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return retornarResultado(409, { erro: 'Nome de sala já cadastrado' })
+    throw e
+  }
+}
+
+export async function cancelarSerieAgendamentos(requisicao: EntradaOperacao) {
+  const { id } = requisicao.parametros as { id: string }
+  return emTransacao(async t => {
+    const serie = await repositorioSerieAgendamento(t).buscarUnico({ where: { id } })
+    if (!serie) return retornarResultado(404, { erro: 'Série não encontrada' })
+    const pendentes = await repositorioAgendamento(t).listar({ where: {
+      serieId: id, inicioEm: { gte: new Date() }, situacao: { in: situacoesOcupadas },
+    }, orderBy: { inicioEm: 'asc' } })
+    for (const item of pendentes) {
+      await travarAgendaDia(t, dataLocal(item.inicioEm).data)
+      await travarAgendaRecurso(t, item.profissionalId, dataLocal(item.inicioEm).data)
+      await travarAgendamento(t, item.id)
+      await repositorioAgendamento(t).atualizar({ where: { id: item.id }, data: { situacao: 'CANCELADO' } })
+      await repositorioRegistroAuditoria(t).criar({ data: { usuarioId: requisicao.identidade!.id, acao: 'CANCELAR_SERIE', entidade: 'agendamento', entidadeId: item.id } })
+    }
+    return { dados: { serieId: id, cancelados: pendentes.length } }
+  }, { timeout: 30000 })
 }
 
 export async function criarSerieAgendamentos(requisicao: EntradaOperacao) {

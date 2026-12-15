@@ -1,5 +1,11 @@
 # Backlog priorizado
 
+## Recorte do MVP — 15/12/2026
+
+- FF01: testar com PostgreSQL e no navegador a edição/inativação de salas, cancelamento de série futura e alteração de expediente com agendamentos existentes. Revisar concorrência entre criação de agendamento e alteração de expediente.
+- FF02/FF03: obter da clínica campos obrigatórios da avaliação pélvica e regra de identificação do paciente/responsável que responde à pré-consulta; depois implementar e testar.
+- FF04/FF05: homologar Pilates, sessões compartilhadas, renovação autorizada, divisão de repasses e política para estorno com comissão já paga. Não adotar divisão ou reversão presumida.
+
 Atualização de 14/12/2026: consulta administrativa do prontuário implementada e testada. Falta homologação visual da aba de fichas, confirmação da clínica sobre o alcance do acesso administrativo e política de anexos privados. Escrita permanece exclusiva de profissional identificado.
 
 Atualização de 14/12/2026: a troca voluntária de senha foi implementada e testada com PostgreSQL isolado. Permanecem recuperação administrativa, troca obrigatória da senha inicial e homologação da tela. A integração de WhatsApp por QR code depende de escolher e configurar um servidor de sessão; não há envio automático em produção.

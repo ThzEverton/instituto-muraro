@@ -4,7 +4,7 @@ import { cadastroPaciente, edicaoPaciente, consultaPacientes } from '../validaco
 import { cadastroProfissional, edicaoProfissional } from '../validacoes/profissionais.validacao.js'
 import { cadastroServico, edicaoServico } from '../validacoes/servicos.validacao.js'
 import { consultaCadastros } from '../validacoes/consulta-cadastros.js'
-import { consultaMinhaAgenda, consultaAgenda, consultaDisponibilidade, edicaoAgendamento, entradaAgendamento, entradaBloqueio, entradaSala, entradaSerie, entradaAusencia } from '../validacoes/agenda.validacao.js'
+import { consultaMinhaAgenda, consultaAgenda, consultaDisponibilidade, edicaoAgendamento, entradaAgendamento, entradaBloqueio, entradaSala, edicaoSala, entradaSerie, entradaAusencia } from '../validacoes/agenda.validacao.js'
 import * as clinica from '../validacoes/prontuario.validacao.js'
 import * as formulario from '../validacoes/formularios.validacao.js'
 
@@ -123,7 +123,9 @@ registrar('POST','agenda/ausencias','Agenda — salas e bloqueios','Bloquear per
 registrar('PATCH','agenda/ausencias/:id','Agenda — salas e bloqueios','Reabrir período','Inativa ausência e libera a agenda. Não exige corpo.',admin,dados(ausencia),undefined,[404])
 registrar('GET','salas','Agenda — salas e bloqueios','Listar salas','Retorna salas e capacidades.',equipe,lista(sala))
 registrar('POST','salas','Agenda — salas e bloqueios','Cadastrar sala','Cria sala com nome único e capacidade.',admin,dados(sala),corpo(entradaSala,{nome:'Sala de exemplo',capacidade:2}),[400,409])
+registrar('PATCH','salas/:id','Agenda — salas e bloqueios','Atualizar sala','Altera nome e capacidade ou inativa. Alterações que afetam agendamentos futuros exigem remarcação prévia.',admin,dados(sala),corpo(edicaoSala,{nome:'Sala atualizada'}),[400,404,409])
 registrar('POST','agendamentos/serie','Agenda — atendimentos','Criar série recorrente','Cria de 2 a 52 sessões com intervalo de 1 a 4 semanas. A transação é integral: conflito impede toda a série.',equipe,dados(z.object({serieId:id,agendamentos:z.array(agendamento)})),corpo(entradaSerie,{...exemploAgendamento,quantidade:4,intervaloSemanas:1}),[400,409])
+registrar('PATCH','agendamentos/serie/:id/cancelar','Agenda — atendimentos','Cancelar série futura','Cancela em lote apenas atendimentos futuros ainda abertos; preserva o histórico.',equipe,dados(z.object({serieId:id,cancelados:inteiro})),undefined,[404])
 registrar('GET','agenda/disponibilidade','Agenda — atendimentos','Consultar disponibilidade','Calcula vagas conforme expediente, procedimento, sala, bloqueios e ausências. Não reserva horário.',equipe,dados(z.object({disponivel:booleano,vagasRestantes:inteiro})),consulta(consultaDisponibilidade),[400,404])
 registrar('GET','agenda/bloqueios','Agenda — salas e bloqueios','Listar bloqueios','Lista bloqueios ativos que intersectam o período.',equipe,lista(bloqueio),consulta(consultaAgenda),[400])
 registrar('POST','agenda/bloqueios','Agenda — salas e bloqueios','Criar bloqueio','Bloqueio dentro de um único dia civil, sem conflito com atendimentos.',equipe,dados(bloqueio),corpo(entradaBloqueio,{profissionalId:idProfissional,...periodo,tipo:'Intervalo'}),[400,409])

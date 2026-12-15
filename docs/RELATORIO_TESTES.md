@@ -1,5 +1,14 @@
 # Relatório de testes
 
+## Recorte funcional do MVP — 15/12/2026
+
+- `corepack pnpm --dir backend build`: aprovado.
+- `corepack pnpm typecheck`: aprovado.
+- `corepack pnpm --dir backend test`: 20 aprovados e 14 ignorados por ausência de `TESTAR_POSTGRES=1`.
+- Com `TESTAR_POSTGRES=1`, 20 aprovados e 14 falharam porque PostgreSQL em `127.0.0.1:5433` não respondeu. Docker Desktop também não estava disponível. Não houve teste de integração das novas ações.
+- `git diff --check`: sem erros de whitespace; Git informou conversão futura de CRLF para LF.
+- Não houve teste de navegador nem homologação clínica ou financeira nesta etapa.
+
 ## Consulta administrativa de prontuários — 14/12/2026
 
 - `TESTAR_POSTGRES=1 corepack pnpm --dir backend test`: 28/28 testes aprovados em PostgreSQL local isolado. A primeira execução falhou por limite de tentativas de login compartilhado no teste novo; após isolar o endereço de origem do teste, a suíte passou.

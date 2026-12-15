@@ -8,5 +8,6 @@ export function repositorioSala(conexao: Prisma.TransactionClient = prisma) {
     criar: entidade.create.bind(entidade),
     listar: entidade.findMany.bind(entidade),
     buscarUnico: entidade.findUnique.bind(entidade),
+    atualizar: entidade.update.bind(entidade),
   }
 }

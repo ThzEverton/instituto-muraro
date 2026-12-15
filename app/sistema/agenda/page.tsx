@@ -62,6 +62,7 @@ export default function Agenda() {
   const [salaAberta, setSalaAberta] = useState(false)
   const [nomeSala, setNomeSala] = useState('')
   const [capacidadeSala, setCapacidadeSala] = useState(1)
+  const [salaEmEdicao, setSalaEmEdicao] = useState<string | null>(null)
   const [ausencias, setAusencias] = useState<Ausencia[]>([])
   const [ausenciaAberta, setAusenciaAberta] = useState(false)
   const [formAusencia, setFormAusencia] = useState({ profissionalId: '', dataInicio: '', dataFim: '', motivo: '' })
@@ -170,7 +171,7 @@ export default function Agenda() {
   async function salvarSala(evento: FormEvent) {
     evento.preventDefault(); setCarregando(true); setErro('')
     try {
-      await api('salas', { method: 'POST', body: JSON.stringify({ nome: nomeSala, capacidade: capacidadeSala }) })
+      await api(salaEmEdicao ? `salas/${salaEmEdicao}` : 'salas', { method: salaEmEdicao ? 'PATCH' : 'POST', body: JSON.stringify({ nome: nomeSala, capacidade: capacidadeSala }) })
       setSalas((await api<{ dados: Sala[] }>('salas')).dados)
       setSalaAberta(false)
     } catch (falha) { setErro(falha instanceof Error ? falha.message : 'Falha ao cadastrar sala') }
@@ -182,6 +183,23 @@ export default function Agenda() {
       await api('agenda/ausencias/' + id, { method: 'PATCH' })
       if (intervalo) await carregarAgenda(intervalo)
     } catch (falha) { setErro(falha instanceof Error ? falha.message : 'Falha ao reabrir periodo') }
+  }
+  async function inativarSala(id: string) {
+    if (!window.confirm('Inativar esta sala? Reagende os atendimentos futuros antes.')) return
+    setErro('')
+    try {
+      await api(`salas/${id}`, { method: 'PATCH', body: JSON.stringify({ ativo: false }) })
+      setSalas((await api<{ dados: Sala[] }>('salas')).dados)
+    } catch (falha) { setErro(falha instanceof Error ? falha.message : 'Falha ao inativar sala') }
+  }
+  async function cancelarSerie(id: string) {
+    if (!window.confirm('Cancelar todos os atendimentos futuros desta série?')) return
+    setErro('')
+    try {
+      await api(`agendamentos/serie/${id}/cancelar`, { method: 'PATCH' })
+      setAberto(false)
+      if (intervalo) await carregarAgenda(intervalo)
+    } catch (falha) { setErro(falha instanceof Error ? falha.message : 'Falha ao cancelar série') }
   }
   async function salvarAusencia(evento: FormEvent) {
     evento.preventDefault(); setErro(''); setCarregando(true)
@@ -290,7 +308,7 @@ export default function Agenda() {
         {label:'Situação',cell:a=><Badge tone={stateTone(status[a.situacao]??a.situacao)}>{status[a.situacao]??a.situacao}</Badge>},{label:'Pré-avaliação',cell:a=><StatusPreConsulta status={a.preConsulta}/>}
       ]} actions={a=><PillButton title="Ver atendimento" onClick={()=>abrirAtendimento(a)}><Edit3 size={16}/></PillButton>}/>}
     </section>
-    <section className="m-card m-blocks-card"><div className="m-card-head"><div><h2>Bloqueios e indisponibilidades</h2><p>Intervalos, feriados, férias e salas da equipe</p></div>{perfil==='ADMINISTRADOR'&&<div className="m-inline-actions"><button className="m-btn secondary" onClick={()=>{setNomeSala('');setCapacidadeSala(1);setErro('');setSalaAberta(true)}}>Cadastrar sala</button><button className="m-btn secondary" onClick={()=>{setErro('');setFormAusencia({profissionalId:filtroProfissional,dataInicio:'',dataFim:'',motivo:''});setAusenciaAberta(true)}}>Feriados e férias</button></div>}</div>
+    <section className="m-card m-blocks-card"><div className="m-card-head"><div><h2>Bloqueios e indisponibilidades</h2><p>Intervalos, feriados, férias e salas da equipe</p></div>{perfil==='ADMINISTRADOR'&&<div className="m-inline-actions"><button className="m-btn secondary" onClick={()=>{setSalaEmEdicao(null);setNomeSala('');setCapacidadeSala(1);setErro('');setSalaAberta(true)}}>Cadastrar sala</button><button className="m-btn secondary" onClick={()=>{setErro('');setFormAusencia({profissionalId:filtroProfissional,dataInicio:'',dataFim:'',motivo:''});setAusenciaAberta(true)}}>Feriados e férias</button></div>}</div>
       {bloqueios.length===0&&ausencias.length===0?<Empty title="Sem bloqueios no período" description="Adicione intervalos e ausências para proteger a agenda."/>:<div className="m-block-list">{bloqueios.map(b=><div key={b.id}><span className="m-block-symbol"><LockKeyhole size={17}/></span><div><strong>{b.tipo}</strong><small>{profissionais.find(p=>p.id===b.profissionalId)?.nome} • {new Date(b.inicioEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small></div><PillButton title="Remover bloqueio" variant="danger" onClick={()=>{if(window.confirm('Remover bloqueio?'))void desbloquear(b.id)}}><X size={16}/></PillButton></div>)}{ausencias.map(a=><div key={a.id}><span className="m-block-symbol"><LockKeyhole size={17}/></span><div><strong>{a.motivo}</strong><small>{a.dataInicio} a {a.dataFim} • {a.profissionalId?profissionais.find(p=>p.id===a.profissionalId)?.nome:'Toda a clínica'}</small></div>{perfil==='ADMINISTRADOR'&&<PillButton title="Remover ausência" variant="danger" onClick={()=>{if(window.confirm('Remover ausência?'))void removerAusencia(a.id)}}><X size={16}/></PillButton>}</div>)}</div>}
     </section>
       {ausenciaAberta&&<Dialog title={'Feriados e férias'} subtitle="Defina os dados para organizar a disponibilidade da equipe." wide onClose={()=>{if(!carregando)setAusenciaAberta(false)}} footer={<><button className="m-btn secondary" disabled={carregando} onClick={()=>setAusenciaAberta(false)}>Fechar</button><button form="agenda-ausenciaAberta" type="submit" className="m-btn primary" disabled={carregando}>{carregando?'Salvando...':'Salvar ausência'}</button></>}><form id="agenda-ausenciaAberta" onSubmit={salvarAusencia} className="m-form-grid"><label className="m-field"><span className="m-field-label">Aplicar a</span><select className="m-input" value={formAusencia.profissionalId} onChange={e => setFormAusencia(a => ({ ...a, profissionalId: e.target.value }))}><option value="">Toda a clínica</option>{profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
@@ -299,7 +317,8 @@ export default function Agenda() {
           <label className="m-field"><span className="m-field-label">Motivo</span><input required minLength={2} maxLength={100} className="m-input" value={formAusencia.motivo} onChange={e => setFormAusencia(a => ({ ...a, motivo: e.target.value }))} /></label>
           <p className="col-span-full text-sm ux-secundario">Atendimentos existentes precisam ser reagendados antes de bloquear o período.</p>
           {erro && <p role="alert" className="col-span-full text-sm ux-erro">{erro}</p>}</form></Dialog>}
-      {salaAberta&&<Dialog title={'Cadastrar sala'} subtitle="Defina os dados para organizar a disponibilidade da equipe." onClose={()=>{if(!carregando)setSalaAberta(false)}} footer={<><button className="m-btn secondary" disabled={carregando} onClick={()=>setSalaAberta(false)}>Fechar</button><button form="agenda-salaAberta" type="submit" className="m-btn primary" disabled={carregando}>{carregando?'Salvando...':'Salvar sala'}</button></>}><form id="agenda-salaAberta" onSubmit={salvarSala} className="m-form-grid"><label className="m-field"><span className="m-field-label">Nome</span><input required minLength={2} maxLength={100} className="m-input" value={nomeSala} onChange={e => setNomeSala(e.target.value)} /></label>
+      {perfil==='ADMINISTRADOR'&&<div className="m-inline-actions">{salas.map(s=><div key={s.id}><span>{s.nome} ({s.capacidade} vagas) {s.ativo?'':'— inativa'}</span><button type="button" className="m-btn secondary" onClick={()=>{setSalaEmEdicao(s.id);setNomeSala(s.nome);setCapacidadeSala(s.capacidade);setSalaAberta(true)}}>Editar</button>{s.ativo?<button type="button" className="m-btn secondary" onClick={()=>void inativarSala(s.id)}>Inativar</button>:<button type="button" className="m-btn secondary" onClick={async()=>{try{await api(`salas/${s.id}`,{method:'PATCH',body:JSON.stringify({ativo:true})});setSalas((await api<{dados:Sala[]}>('salas')).dados)}catch(falha){setErro(falha instanceof Error?falha.message:'Falha ao reativar sala')}}}>Reativar</button>}</div>)}</div>}
+      {salaAberta&&<Dialog title={salaEmEdicao?'Editar sala':'Cadastrar sala'} subtitle="Defina os dados para organizar a disponibilidade da equipe." onClose={()=>{if(!carregando)setSalaAberta(false)}} footer={<><button className="m-btn secondary" disabled={carregando} onClick={()=>setSalaAberta(false)}>Fechar</button><button form="agenda-salaAberta" type="submit" className="m-btn primary" disabled={carregando}>{carregando?'Salvando...':'Salvar sala'}</button></>}><form id="agenda-salaAberta" onSubmit={salvarSala} className="m-form-grid"><label className="m-field"><span className="m-field-label">Nome</span><input required minLength={2} maxLength={100} className="m-input" value={nomeSala} onChange={e => setNomeSala(e.target.value)} /></label>
           <label className="m-field"><span className="m-field-label">Capacidade</span><input required type="number" min={1} max={100} className="m-input" value={capacidadeSala} onChange={e => setCapacidadeSala(Number(e.target.value))} /></label>
           {erro && <p role="alert" className="col-span-full text-sm ux-erro">{erro}</p>}</form></Dialog>}
       {bloqueioAberto&&<Dialog title={'Bloquear horário'} subtitle="Defina os dados para organizar a disponibilidade da equipe." wide onClose={()=>{if(!carregando)setBloqueioAberto(false)}} footer={<><button className="m-btn secondary" disabled={carregando} onClick={()=>setBloqueioAberto(false)}>Fechar</button><button form="agenda-bloqueioAberto" type="submit" className="m-btn primary" disabled={carregando}>{carregando?'Salvando...':'Bloquear horário'}</button></>}><form id="agenda-bloqueioAberto" onSubmit={salvarBloqueio} className="m-form-grid"><label className="m-field"><span className="m-field-label">Profissional</span><select required className="m-input" value={formBloqueio.profissionalId} onChange={(e) => setFormBloqueio(a => ({ ...a, profissionalId: e.target.value }))}><option value="">Selecione</option>{profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
@@ -328,6 +347,7 @@ export default function Agenda() {
           <button type="button" onClick={() => mudarSituacao('CONCLUIDO')} className="rounded-lg border ux-borda px-3 py-2">Concluir</button>
           <button type="button" onClick={() => mudarSituacao('NAO_COMPARECEU')} className="rounded-lg border ux-borda px-3 py-2">Falta</button>
           <button type="button" onClick={() => mudarSituacao('CANCELADO')} className="rounded-lg border ux-borda-erro px-3 py-2 ux-erro">Cancelar</button>
+          {selecionado.serieId&&<button type="button" onClick={() => void cancelarSerie(selecionado.serieId!)} className="rounded-lg border ux-borda-erro px-3 py-2 ux-erro">Cancelar série futura</button>}
         </div>}</form></Dialog>}
   </>
 }

@@ -6,5 +6,6 @@ export function repositorioSerieAgendamento(conexao: Prisma.TransactionClient = 
   const entidade = conexao.serieAgendamento
   return {
     criar: entidade.create.bind(entidade),
+    buscarUnico: entidade.findUnique.bind(entidade),
   }
 }

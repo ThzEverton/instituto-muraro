@@ -22,6 +22,7 @@ export const entradaSala = z.object({
   capacidade: z.number().int().min(1).max(100),
   ativo: z.boolean().optional(),
 }).strict()
+export const edicaoSala = entradaSala.partial().refine(d => Object.keys(d).length > 0)
 
 export const edicaoAgendamento = camposAgendamento.partial().extend({
   situacao: z.enum([

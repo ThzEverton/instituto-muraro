@@ -1,4 +1,7 @@
 import { repositorioProfissional } from '../repositorios/profissional.repositorio.js'
+import { repositorioAgendamento } from '../repositorios/agendamento.repositorio.js'
+import { travarAgendaDia } from '../repositorios/transacao.repositorio.js'
+import { dataLocal } from '../validacoes/agenda.validacao.js'
 import { repositorioRegistroAuditoria } from '../repositorios/registro-auditoria.repositorio.js'
 import { repositorioServico } from '../repositorios/servico.repositorio.js'
 import { emTransacao } from '../repositorios/transacao.repositorio.js'
@@ -67,6 +70,20 @@ export async function atualizarProfissional(requisicao: EntradaOperacao) {
     const { servicosIds, expedientes, ...dados } = resultado.data
     if (servicosIds && !await servicosValidos(servicosIds)) return retornarResultado(400, { erro: 'Serviço inexistente ou inativo' })
     const profissional = await emTransacao(async (transacao) => {
+      if (expedientes || dados.ativo === false) {
+        const futuros = await repositorioAgendamento(transacao).listar({ where: {
+          profissionalId: id, inicioEm: { gte: new Date() },
+          situacao: { in: ['AGENDADO', 'AGUARDANDO_CONFIRMACAO', 'CONFIRMADO', 'EM_ATENDIMENTO'] },
+        }, select: { inicioEm: true, fimEm: true } })
+        for (const agendamento of futuros) {
+          const inicio = dataLocal(agendamento.inicioEm)
+          const fim = dataLocal(agendamento.fimEm)
+          await travarAgendaDia(transacao, inicio.data)
+          if (dados.ativo === false || !expedientes?.some(e => e.diaSemana === inicio.diaSemana && e.inicioMinuto <= inicio.minuto && e.fimMinuto >= fim.minuto)) {
+            return null
+          }
+        }
+      }
       const alterado = await repositorioProfissional(transacao).atualizar({
         where: { id },
         data: {
@@ -79,5 +96,6 @@ export async function atualizarProfissional(requisicao: EntradaOperacao) {
       await repositorioRegistroAuditoria(transacao).criar({ data: { usuarioId: requisicao.identidade!.id, acao: 'ATUALIZAR', entidade: 'profissional', entidadeId: id } })
       return alterado
     })
+    if (!profissional) return retornarResultado(409, { erro: 'Há atendimentos futuros fora do novo expediente. Reagende ou cancele antes de alterar.' })
     return { dados: profissional }
 }

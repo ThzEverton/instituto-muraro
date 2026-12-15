@@ -1,5 +1,7 @@
 # Matriz do escopo contratado
 
+Atualização de 15/12/2026: FF01 recebeu edição/inativação de salas, cancelamento de série futura e proteção ao alterar expediente; teste de integração e homologação visual pendentes. FF02/FF03 e FF04/FF05 seguem parciais: critérios clínicos, identificação de respondente, Pilates, divisão de repasses, renovação e estorno precisam de validação funcional e, onde aplicável, decisão da clínica. Nenhuma contagem de conclusão foi alterada.
+
 Atualização de 14/12/2026: FF02 permite consulta de todo o prontuário pelo ADMINISTRADOR, com auditoria; escrita clínica continua com o fisioterapeuta vinculado. Testes de permissão e consulta passaram em PostgreSQL isolado. FF02 segue parcial até homologação visual, anexos privados e critérios clínicos.
 
 Atualização de 14/12/2026: FB04 ganhou troca da própria senha, auditoria e revogação de sessões. O teste de integração passou em PostgreSQL isolado; FB04 continua parcial e a contagem de funcionalidades concluídas não muda.
