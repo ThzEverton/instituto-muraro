@@ -1,0 +1,7 @@
+ALTER TABLE "despesas" ADD COLUMN "vencimento_em" DATE, ADD COLUMN "paga_em" DATE, ADD COLUMN "cancelada_em" TIMESTAMP(3), ADD COLUMN "motivo_cancelamento" TEXT, ADD COLUMN "serie_id" TEXT, ADD COLUMN "nota_numero" TEXT, ADD COLUMN "nota_emitente" TEXT;
+UPDATE "despesas" SET "vencimento_em"="ocorrida_em"::date,"paga_em"="ocorrida_em"::date;
+CREATE INDEX "despesas_vencimento_em_idx" ON "despesas"("vencimento_em");
+CREATE UNIQUE INDEX "despesas_serie_vencimento_key" ON "despesas"("serie_id","vencimento_em");
+CREATE TABLE "notas_despesas" ("despesa_id" TEXT PRIMARY KEY REFERENCES "despesas"("id") ON DELETE RESTRICT ON UPDATE CASCADE,"nome" TEXT NOT NULL,"conteudo" BYTEA NOT NULL,"tamanho" INTEGER NOT NULL CHECK ("tamanho" BETWEEN 1 AND 5242880 AND octet_length("conteudo")="tamanho"),"criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "contratos_profissionais" ("contrato_id" TEXT NOT NULL REFERENCES "contratos_plano"("id") ON DELETE RESTRICT ON UPDATE CASCADE,"profissional_id" TEXT NOT NULL REFERENCES "profissionais"("id") ON DELETE RESTRICT ON UPDATE CASCADE,PRIMARY KEY ("contrato_id","profissional_id"));
+CREATE TABLE "autorizacoes_renovacao" ("contrato_id" TEXT PRIMARY KEY REFERENCES "contratos_plano"("id") ON DELETE RESTRICT ON UPDATE CASCADE,"autorizada_por" TEXT NOT NULL,"autorizada_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"revogada_em" TIMESTAMP(3),"referencia" TEXT NOT NULL);
