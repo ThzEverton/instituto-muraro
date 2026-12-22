@@ -2,6 +2,8 @@
 
 ## Revisão de interface — 22/12/2026
 
+Prévia 5d37627 com seis regras recolhíveis, prazo e situação. Envio manual preservado.
+
 Prévia a8c3a4a publicada com fundo opaco no calendário, cartão de salas, ações agrupadas e leitura de modelos.
 
 ## Prévia de avaliação — 15/12/2026

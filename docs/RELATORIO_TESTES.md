@@ -2,6 +2,8 @@
 
 ## Revisão de interface — 22/12/2026
 
+Comunicação no Chrome com administrador. Seis regras, uma aberta por vez, texto local preservado ao alternar e largura de 375 px sem excesso horizontal. Tipagem e UX lint aprovados. Sem salvar ou enviar.
+
 Chrome 1440 × 950 na prévia, administrador. Lista mensal com fundo branco, três salas, ações agrupadas e modelo com seis perguntas aberto. Tipagem e UX lint passaram. Sem alterações de registros no teste.
 
 ## Prévia de avaliação — 15/12/2026

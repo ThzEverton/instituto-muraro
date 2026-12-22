@@ -2,6 +2,8 @@
 
 ## Revisão de interface — 22/12/2026
 
+Conferir com a equipe os prazos e textos exibidos na lista de regras.
+
 Conferir em celular a agenda mensal, as salas e os modelos publicados.
 
 ## Prévia de avaliação — 15/12/2026
