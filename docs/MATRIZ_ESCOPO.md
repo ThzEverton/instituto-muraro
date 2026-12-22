@@ -1,5 +1,9 @@
 # Matriz do escopo contratado
 
+## Revisão de interface — 22/12/2026
+
+FF01 e FF03 receberam ajustes visuais e consulta de modelos, ainda com homologação pendente.
+
 ## Prévia de avaliação — 15/12/2026
 
 FB04 permanece parcial. Login e sessão dos três perfis conferidos na prévia.

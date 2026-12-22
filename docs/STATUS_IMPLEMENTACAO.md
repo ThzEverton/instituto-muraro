@@ -1,5 +1,9 @@
 # Estado da implementação — 26/11/2026
 
+## Revisão de interface — 22/12/2026
+
+Prévia a8c3a4a publicada com fundo opaco no calendário, cartão de salas, ações agrupadas e leitura de modelos.
+
 ## Prévia de avaliação — 15/12/2026
 
 Três contas individuais provisionadas na prévia com senhas distintas, profissional fictício e preservação da conta original.
