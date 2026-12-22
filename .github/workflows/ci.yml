@@ -39,6 +39,7 @@ jobs:
           cache: pnpm
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
+      - run: npm ci --prefix backend
       - name: Gerar cliente Prisma
         run: pnpm --dir backend banco:gerar
       - name: Migrações PostgreSQL descartável

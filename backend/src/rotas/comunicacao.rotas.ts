@@ -6,6 +6,7 @@ const equipe=exigirPerfis(['ADMINISTRADOR','RECEPCAO'])
 const admin=exigirPerfis(['ADMINISTRADOR'])
 
 export async function registrarRotasComunicacao(app:FastifyInstance){
+  app.post('/api/v1/comunicacao/pareamento',{preHandler:admin},controlador.conectarWhatsApp)
   app.get('/api/v1/comunicacao/automacao', {preHandler:admin}, controlador.statusAutomacao)
   app.get('/api/v1/comunicacao/regras', {preHandler:admin}, controlador.listarRegras)
   app.patch('/api/v1/comunicacao/regras/:tipo', {preHandler:admin}, controlador.atualizarRegra)

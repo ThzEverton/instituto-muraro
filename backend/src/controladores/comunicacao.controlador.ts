@@ -1,6 +1,8 @@
 import { criarControlador } from './adaptador.controlador.js'
 import * as servico from '../servicos/comunicacao.servico.js'
 
+import { pareamento } from '../servicos/pareamento.servico.js'
+export const conectarWhatsApp = criarControlador(pareamento,{semCache:true})
 export const listarRegras = criarControlador(servico.listarRegras)
 export const atualizarRegra = criarControlador(servico.atualizarRegra)
 export const atualizarAutorizacaoWhatsApp = criarControlador(servico.atualizarAutorizacaoWhatsApp)

@@ -3,6 +3,7 @@ import { origemPermitida } from '@/lib/origem-requisicao'
 import { consultarApiInterna } from '@/lib/api-interna'
 
 function rotaPermitida(caminho: string, metodo: string): boolean {
+  if(caminho==='comunicacao/pareamento')return metodo==='POST'
   if (/^financeiro\/(parcerias|taxas|planos|contratos|cobrancas|despesas|comissoes)$/.test(caminho)) return metodo === 'GET' || metodo === 'POST'
   if (/^financeiro\/despesas\/[^/]+\/nota$/.test(caminho)) return metodo === 'GET' || metodo === 'POST'
   if (/^financeiro\/(despesas\/[^/]+\/pagar|contratos\/[^/]+\/renovacao)$/.test(caminho)) return metodo === 'PATCH'

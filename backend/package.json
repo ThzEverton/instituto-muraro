@@ -13,6 +13,8 @@
     "comunicacao:gerar": "tsx src/utilitarios/gerar-fila.ts"
   },
   "dependencies": {
-    "pdf-lib": "^1.17.1"
+    "baileys": "7.3.0",
+    "pdf-lib": "^1.17.1",
+    "pino": "10.4.0"
   }
 }

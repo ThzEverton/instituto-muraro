@@ -1,4 +1,5 @@
 'use client'
+import { QRCodeSVG } from 'qrcode.react'
 import {usePerfilSessao} from '@/lib/sessao-interface'
 import { useEffect,useState,type FormEvent } from 'react'
 import Link from 'next/link'
@@ -25,6 +26,45 @@ const falha=(e:unknown)=>e instanceof Error?e.message:'Falha na operação'
 async function api<T>(rota:string,metodo='GET',corpo?:object):Promise<T>{
   const r=await fetch('/api/sistema/'+rota,{method:metodo,cache:'no-store',headers:{'Content-Type':'application/json'},...(corpo?{body:JSON.stringify(corpo)}:{})})
   const j=await r.json();if(!r.ok)throw new Error(j.erro||'Operação indisponível');return j
+}
+type Conexao={estado:'conectado'|'aguardando'|'desconectado';qr?:string}
+function ConexaoWhatsApp(){
+  const [estado,setEstado]=useState<Conexao>({estado:'desconectado'})
+  const [erro,setErro]=useState('')
+  const [ocupado,setOcupado]=useState(false)
+  async function consultar(acao:string){
+    return (await api<{dados:Conexao}>('comunicacao/pareamento','POST',{acao})).dados
+  }
+  useEffect(()=>{
+    let ativo=true
+    let timer:ReturnType<typeof setTimeout>
+    async function atualizar(){
+      try{
+        const dados=await consultar('consultar')
+        if(!ativo)return
+        setEstado(dados)
+        if(dados.estado==='aguardando')timer=setTimeout(atualizar,3000)
+        else if(estado.estado==='aguardando'&&dados.estado==='desconectado')setErro('A conexão expirou ou falhou. Gere outro código.')
+      }catch(e){if(ativo){setErro(falha(e));setEstado({estado:'desconectado'})}}
+    }
+    if(!ocupado)void atualizar()
+    return ()=>{ativo=false;clearTimeout(timer)}
+  },[estado.estado,ocupado])
+  async function alterar(){
+    setOcupado(true);setErro('')
+    try{setEstado(await consultar(estado.estado==='desconectado'?'iniciar':'desconectar'))}
+    catch(e){setErro(falha(e))}finally{setOcupado(false)}
+  }
+  return <div className="mt-4 space-y-3">
+    {estado.estado==='aguardando'&&<div className="flex flex-wrap items-center gap-4">
+      {estado.qr?<QRCodeSVG value={estado.qr} size={232} marginSize={4} title="QR Code do WhatsApp"/>:<p role="status">Gerando QR Code…</p>}
+      <p className="text-sm">No WhatsApp de teste, abra Aparelhos conectados, toque em Conectar aparelho e escaneie o código.</p>
+    </div>}
+    {estado.estado==='conectado'&&<p role="status">WhatsApp conectado</p>}
+    <p className="text-sm ux-secundario">Conexão temporária para testes. Use um número de teste. O envio continua manual. Ao terminar, remova o aparelho pelo celular.</p>
+    <button className={estado.estado==='desconectado'?botao:secundario} disabled={ocupado} onClick={alterar}>{estado.estado==='conectado'?'Desconectar WhatsApp':estado.estado==='aguardando'?'Cancelar conexão':'Conectar WhatsApp'}</button>
+    {erro&&<ErrorNote message={erro}/>}
+  </div>
 }
 const formatar=(s:string)=>s.includes('T')?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):s.split('-').reverse().join('/')
 export default function Comunicacao(){
@@ -74,7 +114,7 @@ export default function Comunicacao(){
   }
   return <div className="m-modulo space-y-5">
     <SectionHeader eyebrow="COMUNICAÇÃO" title="Comunicação" description="Automatize lembretes e acompanhe o histórico de comunicação."/>
-    {perfil==='ADMINISTRADOR'&&automacao&&<section className="m-card"><div className="m-card-head mb-0!"><div><h2>Automação de WhatsApp</h2><p>{automacao.envioHabilitado?'Envio habilitado no servidor. Apenas regras autorizadas para envio automático serão processadas.':automacao.modo==='fila'?'Fila gerada automaticamente a cada minuto. Envio externo desativado.':'Prepare a mensagem na fila e conclua o envio pelo WhatsApp.'}</p></div><Badge tone={automacao.envioHabilitado?'green':'amber'}>{automacao.envioHabilitado?'Envio habilitado':automacao.modo==='fila'?'Fila automática':'Modo manual'}</Badge></div></section>}
+    {perfil==='ADMINISTRADOR'&&automacao&&<section className="m-card"><div className="m-card-head mb-0!"><div><h2>Automação de WhatsApp</h2><p>{automacao.envioHabilitado?'Envio habilitado no servidor. Apenas regras autorizadas para envio automático serão processadas.':automacao.modo==='fila'?'Fila gerada automaticamente a cada minuto. Envio externo desativado.':'Prepare a mensagem na fila e conclua o envio pelo WhatsApp.'}</p></div><Badge tone={automacao.envioHabilitado?'green':'amber'}>{automacao.envioHabilitado?'Envio habilitado':automacao.modo==='fila'?'Fila automática':'Modo manual'}</Badge></div><ConexaoWhatsApp/></section>}
     {erro&&<p role="alert" className="rounded-lg bg-white p-3 ux-erro">{erro}</p>}{aviso&&<p role="status" className="rounded-lg bg-white p-3 ux-sucesso">{aviso}</p>}
     {perfil==='ADMINISTRADOR'&&<nav className="m-segmented m-subtabs" aria-label="Seções de comunicação"><button aria-pressed={aba==='fila'} className={aba==='fila'?'active':''} onClick={()=>{setAba('fila');setPreparada(null)}}>Fila de mensagens</button><button aria-pressed={aba==='regras'} className={aba==='regras'?'active':''} onClick={()=>{setAba('regras');setPreparada(null)}}>Regras e mensagens</button></nav>}
     {aba==='fila'&&['ADMINISTRADOR','RECEPCAO'].includes(perfil)&&<section className="space-y-4 m-card">
