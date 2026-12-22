@@ -40,6 +40,31 @@ async function api<T>(rota: string, opcoes?: RequestInit): Promise<T> {
   return corpo
 }
 
+function Disponibilidade({turnos}:{turnos:Profissional['expedientes']}) {
+  const faixas: {inicio:number; fim:number; horas:string}[] = []
+  for (let dia=1; dia<=7; dia++) {
+    const horas = turnos.filter(t=>t.diaSemana===dia%7)
+      .sort((a,b)=>a.inicioMinuto-b.inicioMinuto)
+      .map(t=>horario(t.inicioMinuto)+'–'+horario(t.fimMinuto)).join(' · ')
+    if (!horas) continue
+    const anterior = faixas.at(-1)
+    if (anterior && anterior.fim===dia-1 && anterior.horas===horas) anterior.fim=dia
+    else faixas.push({inicio:dia,fim:dia,horas})
+  }
+  if (!faixas.length) return <span className="ux-secundario">Não cadastrada</span>
+  const linhas = faixas.map(({inicio,fim,horas})=>
+    <div key={inicio} className="m-two-line">
+      <strong>{dias[inicio%7]}{fim!==inicio && ' a '+dias[fim%7].toLowerCase()}</strong>
+      <small className="ux-secundario">{horas}</small>
+    </div>)
+  return <div className="space-y-2">{linhas[0]}
+    {linhas.length>1 && <details className="space-y-2">
+      <summary className="cursor-pointer text-xs font-medium ux-secundario">Outros horários ({linhas.length-1})</summary>
+      {linhas.slice(1)}
+    </details>}
+  </div>
+}
+
 function horario(minutos: number) {
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
 }
@@ -173,7 +198,7 @@ export default function Cadastros({tipo}:{tipo:Tipo}) {
       {erro&&!aberto&&<ErrorNote message={erro}/>}
       {profissional?<Table<Profissional> rows={itens as Profissional[]} columns={[
         {label:'Fisioterapeuta',cell:p=><div className="m-name-cell"><span className="m-avatar">{p.nome.split(' ').slice(0,2).map(v=>v[0]).join('').toUpperCase()}</span><span><strong>{p.nome}</strong><small>{p.email}</small></span></div>},
-        {label:'CREFITO',cell:p=>p.crefito||'—'},{label:'Área de atuação',cell:p=>p.especialidade},{label:'Disponibilidade',cell:p=><div className="m-two-line"><strong>{p.expedientes.length?p.expedientes.map(e=>dias[e.diaSemana]+' '+horario(e.inicioMinuto)+'–'+horario(e.fimMinuto)).join(' • '):'Não cadastrada'}</strong></div>},{label:'Status',cell:p=><Badge tone={p.ativo?'green':'red'}>{p.ativo?'Ativo':'Inativo'}</Badge>}
+        {label:'CREFITO',cell:p=>p.crefito||'—'},{label:'Área de atuação',cell:p=>p.especialidade},{label:'Disponibilidade',cell:p=><Disponibilidade turnos={p.expedientes}/>},{label:'Status',cell:p=><Badge tone={p.ativo?'green':'red'}>{p.ativo?'Ativo':'Inativo'}</Badge>}
       ]} actions={acoes}/>:<Table<Servico> rows={itens as Servico[]} columns={[
         {label:'Procedimento',cell:p=><div className="m-two-line"><strong>{p.nome}</strong><small>{p.descricao||'Sem descrição'}</small></div>},{label:'Categoria',cell:p=><Badge tone="blue">{p.categoria||'—'}</Badge>},{label:'Duração',cell:p=>p.duracaoMinutos+' min'},{label:'Valor',cell:p=>money(p.valorCentavos)},{label:'Habilitados',cell:p=>p.profissionais.length+' profissional(is)'},{label:'Capacidade',cell:p=>p.capacidade},{label:'Status',cell:p=><Badge tone={p.ativo?'green':'red'}>{p.ativo?'Ativo':'Inativo'}</Badge>}
       ]} actions={acoes}/>}
