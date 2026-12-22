@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Plus, Edit3, Archive } from 'lucide-react'
+import { Plus, Edit3, Archive, X } from 'lucide-react'
 import {SectionHeader, Badge, Table, SearchFilter, PillButton, ErrorNote, Dialog, Inputs, type FieldDef} from '@/components/physio/ui'
 import {money} from '@/lib/physio-model'
 
@@ -205,7 +205,32 @@ export default function Cadastros({tipo}:{tipo:Tipo}) {
     </section>
     {aberto&&<Dialog title={(edicaoId?'Editar ':'Novo ')+(profissional?'fisioterapeuta':'serviço')} wide onClose={()=>setAberto(false)} footer={<><button className="m-btn secondary" onClick={()=>setAberto(false)}>Cancelar</button><button type="submit" form="form-cadastro" className="m-btn primary" disabled={carregando}>Salvar alterações</button></>}>
       <form id="form-cadastro" onSubmit={salvar}><Inputs fields={campos} form={formulario} onChange={(k,v)=>setFormulario(f=>({...f,[k]:v}))}/>
-      {profissional&&<fieldset className="mt-5"><legend className="mb-2 font-medium">Expediente</legend><p className="text-sm ux-secundario">Defina os períodos de trabalho por dia. Intervalos entre períodos são indisponíveis para novos agendamentos.</p><button type="button" className="m-btn secondary my-3" disabled={!formulario.expedientes.length} onClick={aplicarAlmoco}>Reservar almoço 12h–13h (segunda a sexta)</button>{formulario.expedientes.map((e,i)=><div key={i} className="m-form-grid mb-3"><label className="m-field"><span className="m-field-label">Dia da semana</span><select value={e.diaSemana} onChange={v=>mudarExpediente(i,'diaSemana',Number(v.target.value))}>{dias.map((d,n)=><option key={d} value={n}>{d}</option>)}</select></label><label className="m-field"><span className="m-field-label">Início</span><input type="time" required value={horario(e.inicioMinuto)} onChange={v=>mudarExpediente(i,'inicioMinuto',minutos(v.target.value))}/></label><label className="m-field"><span className="m-field-label">Fim</span><input type="time" required value={horario(e.fimMinuto)} onChange={v=>mudarExpediente(i,'fimMinuto',minutos(v.target.value))}/></label><button type="button" className="m-btn danger-outline" onClick={()=>setFormulario(f=>({...f,expedientes:f.expedientes.filter((_,n)=>n!==i)}))}>Remover</button></div>)}<button type="button" className="m-btn secondary" onClick={()=>setFormulario(f=>({...f,expedientes:[...f.expedientes,{diaSemana:1,inicioMinuto:480,fimMinuto:1080}]}))}><Plus size={16}/> Adicionar horário</button></fieldset>}
+      {profissional&&<fieldset className="m-semana">
+        <legend>Expediente semanal</legend>
+        <div className="m-semana-topo">
+          <p>Os intervalos entre turnos ficam livres de agendamentos.</p>
+          <button type="button" className="m-btn secondary m-fin-small" disabled={!formulario.expedientes.length} onClick={aplicarAlmoco}>Reservar almoço · 12h–13h (seg–sex)</button>
+        </div>
+        {[1,2,3,4,5,6,0].map(diaSemana=>{
+          const turnos=formulario.expedientes.map((e,i)=>({...e,i})).filter(e=>e.diaSemana===diaSemana)
+          const fim=Math.max(0,...turnos.map(e=>e.fimMinuto))
+          const inicioMinuto=!turnos.length?480:fim===720?780:fim
+          const fimMinuto=inicioMinuto<720?720:Math.min(1439,Math.max(1080,inicioMinuto+60))
+          return <div className="m-dia-turnos" key={diaSemana}>
+            <strong>{dias[diaSemana]}</strong>
+            <div className="m-turnos">
+              {!turnos.length&&<span>Sem expediente</span>}
+              {turnos.map((e,n)=><div key={e.i} className="m-turno">
+                <input aria-label={dias[diaSemana]+' início do turno '+(n+1)} type="time" required value={horario(e.inicioMinuto)} onChange={v=>mudarExpediente(e.i,'inicioMinuto',minutos(v.target.value))}/>
+                <span>às</span>
+                <input aria-label={dias[diaSemana]+' fim do turno '+(n+1)} type="time" required value={horario(e.fimMinuto)} onChange={v=>mudarExpediente(e.i,'fimMinuto',minutos(v.target.value))}/>
+                <button type="button" title={'Remover turno '+(n+1)+' de '+dias[diaSemana]} onClick={()=>setFormulario(f=>({...f,expedientes:f.expedientes.filter((_,i)=>i!==e.i)}))}><X size={16}/></button>
+              </div>)}
+            </div>
+            <button type="button" aria-label={'Adicionar turno de '+dias[diaSemana]} disabled={inicioMinuto>=fimMinuto} onClick={()=>setFormulario(f=>({...f,expedientes:[...f.expedientes,{diaSemana,inicioMinuto,fimMinuto}]}))}><Plus size={15}/> Turno</button>
+          </div>
+        })}
+      </fieldset>}
       {erro&&<ErrorNote message={erro}/>}</form>
     </Dialog>}
   </>
