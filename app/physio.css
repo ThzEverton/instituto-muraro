@@ -119,6 +119,16 @@ html,body{margin:0!important;background:var(--m-bg)!important;color:var(--m-text
 .m-agenda-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:16px 0 16px;color:#8597a8;font-size:12px}
 .m-agenda-legend span{display:flex;align-items:center;gap:8px}.m-agenda-legend i{width:9px;height:9px;border-radius:3px}
 .m-cal-wrap{min-width:0;overflow-x:auto}
+.m-regra{border-top:1px solid var(--m-border);margin:0}
+.m-regra summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:12px 4px;list-style:none;font-size:13px;color:var(--m-navy)}
+.m-regra summary::-webkit-details-marker{display:none}
+.m-regra summary>span:first-child{flex:1;min-width:0}
+.m-regra summary small{display:block;margin-top:4px;color:var(--m-muted);font-size:12px}
+.m-regra summary>svg{flex:none;color:var(--m-blue)}
+.m-regra[open] summary>svg{transform:rotate(180deg)}
+.m-regra summary:hover,.m-regra[open] summary{background:#f5f9fc}
+.m-regra .m-rule-card{margin:0 0 12px}
+.m-regra input[name=dias]{max-width:112px;display:block}
 .m-cal-wrap .fc .fc-popover{background:#fff!important;z-index:100;opacity:1;border:1px solid #dce6ef;border-radius:12px;overflow:hidden;max-width:min(340px,80vw);box-shadow:0 10px 32px #142b4929}
 .m-cal-wrap .fc .fc-popover-header{background:#edf4fa;padding:12px 16px;font-weight:700}
 .m-cal-wrap .fc .fc-popover-body{background:white;max-height:320px;overflow:auto;padding:12px}
