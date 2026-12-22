@@ -125,3 +125,5 @@ Complementação financeiro/planos: migração aditiva 20261214185000 aplicada a
 ### Recuperação de senha em 22/12/2026
 
 PostgreSQL 17 temporário com todas as migrações aplicadas, 36 testes aprovados. Resend simulado, troca persistida, reutilização recusada e indisponibilidade sem chave verificada. TypeScript do frontend e compilação do backend passaram. Sem entrega real.
+
+Prévia de 22/12 — login administrativo e aviso sem configuração conferidos. Link inválido recusado em nova aba a 375 px. Ajuste para leitura do link na mesma aba aguarda nova verificação.

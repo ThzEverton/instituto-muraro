@@ -8,9 +8,18 @@ export default function RecuperarSenha() {
   const [ocupado, aguardar] = useState(false)
   const [concluido, concluir] = useState(false)
   useEffect(() => {
-    const valor = location.hash.slice(1)
-    if (valor) history.replaceState(history.state, '', location.pathname)
-    definirToken(anterior => anterior ?? valor)
+    function lerLink() {
+      const valor = location.hash.slice(1)
+      if (valor) {
+        history.replaceState(history.state, '', location.pathname)
+        informar('')
+        concluir(false)
+      }
+      definirToken(anterior => valor || anterior || '')
+    }
+    lerLink()
+    window.addEventListener('hashchange', lerLink)
+    return () => window.removeEventListener('hashchange', lerLink)
   }, [])
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {

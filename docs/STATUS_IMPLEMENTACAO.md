@@ -160,3 +160,5 @@ Financeiro e planos (complementação local): contas a pagar com vencimento e ba
 ### Recuperação de senha em 22/12/2026
 
 Login com solicitação e redefinição por link de uso único (15 minutos). A troca revoga sessões. A entrega via Resend continua pendente.
+
+Prévia de 22/12 — login administrativo e aviso sem configuração conferidos. Link inválido recusado em nova aba a 375 px. Ajuste para leitura do link na mesma aba aguarda nova verificação.

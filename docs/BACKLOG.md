@@ -69,3 +69,5 @@ Financeiro/planos: homologar novos fluxos no navegador e no PostgreSQL; confirma
 ### Recuperação de senha em 22/12/2026
 
 Configurar RESEND_API_KEY e EMAIL_REMETENTE no servidor, definir ORIGEM_APLICACAO com HTTPS sem barra final e validar entrega e novo login com conta de teste. Manter credenciais fora do Git.
+
+Prévia de 22/12 — login administrativo e aviso sem configuração conferidos. Link inválido recusado em nova aba a 375 px. Ajuste para leitura do link na mesma aba aguarda nova verificação.
