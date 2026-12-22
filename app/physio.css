@@ -119,6 +119,20 @@ html,body{margin:0!important;background:var(--m-bg)!important;color:var(--m-text
 .m-agenda-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:16px 0 16px;color:#8597a8;font-size:12px}
 .m-agenda-legend span{display:flex;align-items:center;gap:8px}.m-agenda-legend i{width:9px;height:9px;border-radius:3px}
 .m-cal-wrap{min-width:0;overflow-x:auto}
+.m-cal-wrap .fc .fc-popover{background:#fff!important;z-index:100;opacity:1;border:1px solid #dce6ef;border-radius:12px;overflow:hidden;max-width:min(340px,80vw);box-shadow:0 10px 32px #142b4929}
+.m-cal-wrap .fc .fc-popover-header{background:#edf4fa;padding:12px 16px;font-weight:700}
+.m-cal-wrap .fc .fc-popover-body{background:white;max-height:320px;overflow:auto;padding:12px}
+.m-cal-wrap .fc .fc-popover .fc-event-title{white-space:normal;overflow-wrap:anywhere}
+.m-blocks-card .m-empty{min-height:0;padding:12px}
+.m-salas>div,.m-acoes-consulta,.m-acoes-consulta>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.m-salas>div,.m-perguntas-previa li,.m-acoes-consulta>div{padding:16px 0;border-top:1px solid var(--m-border);font-size:13px;overflow-wrap:anywhere}
+.m-salas span{flex:1;min-width:150px}
+.m-salas small,.m-perguntas-previa small{display:block;margin-top:4px;color:var(--m-muted);font-size:12px}
+.m-acoes-consulta>div{width:100%;margin-top:4px;padding-bottom:0}
+.m-acoes-consulta strong{width:100%;margin-bottom:4px}
+.m-acoes-consulta a{font-size:13px;color:var(--m-blue)}
+.m-acoes-consulta button:hover,.m-acoes-consulta a:hover{background:#edf4fa}
+
 .m-cal-wrap .fc{--fc-border-color:#e4ebf2;--fc-today-bg-color:#eef5fa;--fc-event-bg-color:#2d668e;--fc-event-border-color:#2d668e;font-family:inherit!important;font-size:12px;color:#354e6c;min-width:520px}
 .m-cal-wrap .fc .fc-toolbar{margin-bottom:16px;gap:8px;flex-wrap:wrap}.m-cal-wrap .fc .fc-toolbar-title{font-size:16px;font-weight:730;color:#273f5a}
 .m-cal-wrap .fc .fc-button{background:white;color:#46627f;border:1px solid #dae4ef;border-radius:7px;text-transform:capitalize;font-size:12px;font-weight:690;box-shadow:none!important;padding:8px 12px}

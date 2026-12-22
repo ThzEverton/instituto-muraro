@@ -25,6 +25,7 @@ async function api<T>(rota: string, metodo = 'GET', corpo?: object): Promise<T> 
 }
 const mensagem = (e:unknown) => e instanceof Error ? e.message : 'Falha na operação'
 export default function Formularios() {
+  const [consulta,setConsulta]=useState<Modelo|null>(null)
   const perfil=usePerfilSessao()
   const [agendamentoId,setAgendamentoId] = useState('')
   const [buscaModelo,setBuscaModelo]=useState('')
@@ -115,9 +116,16 @@ export default function Formularios() {
       <SearchFilter search={buscaModelo} setSearch={setBuscaModelo} filter={filtroModelo} setFilter={setFiltroModelo} options={[{label:"Todos os status",value:""},{label:"Publicados",value:"PUBLICADO"},{label:"Rascunhos",value:"RASCUNHO"}]} placeholder="Buscar modelo de formulário"/><Table<Modelo> rows={modelosVisiveis} columns={[
 {label:'Modelo',cell:m=><div className="m-name-cell"><span className="m-avatar"><ClipboardList size={18}/></span><div className="m-two-line"><strong>{m.titulo}</strong><small>{servicos.find(s=>s.id===m.servicoId)?.nome??'Geral'}</small></div></div>},
 {label:'Versão',cell:m=>'v'+m.versao},{label:'Perguntas',cell:m=>m.perguntas.length},{label:'Situação',cell:m=><Badge tone={m.situacao==='PUBLICADO'?'green':'amber'}>{m.situacao==='PUBLICADO'?'Publicado':'Rascunho'}</Badge>}
-]} actions={m=>m.situacao==='RASCUNHO'?<><PillButton title="Editar modelo" onClick={()=>editar(m)} disabled={ocupado}><Edit3 size={17}/></PillButton><button className="m-btn secondary m-fin-small" disabled={ocupado} onClick={()=>{if(window.confirm('Publicar esta versão imutável?'))void executar(()=>api('formularios/modelos/'+m.id+'/publicar','POST',{revisao:m.revisao}),'Modelo publicado.')}}>Publicar</button></>:!modelos.some(n=>n.modeloAnteriorId===m.id)&&<button className="m-btn secondary m-fin-small" disabled={ocupado} onClick={()=>executar(()=>api('formularios/modelos/'+m.id+'/versao','POST',{}),'Nova versão criada como rascunho.')}>Nova versão</button>}/>
+]} actions={m=><><button className="m-btn secondary m-fin-small" onClick={()=>setConsulta(m)}>Visualizar</button>{m.situacao==='RASCUNHO'?<><PillButton title="Editar modelo" onClick={()=>editar(m)} disabled={ocupado}><Edit3 size={17}/></PillButton><button className="m-btn secondary m-fin-small" disabled={ocupado} onClick={()=>{if(window.confirm('Publicar esta versão imutável?'))void executar(()=>api('formularios/modelos/'+m.id+'/publicar','POST',{revisao:m.revisao}),'Modelo publicado.')}}>Publicar</button></>:!modelos.some(n=>n.modeloAnteriorId===m.id)&&<button className="m-btn secondary m-fin-small" disabled={ocupado} onClick={()=>executar(()=>api('formularios/modelos/'+m.id+'/versao','POST',{}),'Nova versão criada como rascunho.')}>Nova versão</button>}</>}/>
 
     </section>}
+    {consulta&&<Dialog title={consulta.titulo} subtitle={'Versão '+consulta.versao+' · Somente leitura'} onClose={()=>setConsulta(null)} footer={<button className={secundario} onClick={()=>setConsulta(null)}>Fechar</button>}>
+      <ol className="m-perguntas-previa">{consulta.perguntas.map((p,i)=><li key={p.id}>
+        <strong>{i+1}. {p.rotulo}</strong>
+        <small>{tipos.find(t=>t[0]===p.tipo)?.[1]??p.tipo} · {p.obrigatoria?'Obrigatória':'Opcional'}</small>
+        {p.opcoes?.length ? <p>{p.opcoes.join(' · ')}</p> : null}
+      </li>)}</ol>
+    </Dialog>}
     {aberto&&<Dialog title={editando?'Editar modelo':'Novo modelo'} subtitle="Configure o questionário e salve o rascunho antes de publicar." wide onClose={()=>{if(!ocupado)setAberto(false)}} footer={<><button className={secundario} onClick={()=>setAberto(false)} disabled={ocupado}>Cancelar</button><button form="modelo-form" type="submit" className={botao} disabled={ocupado}>Salvar rascunho</button></>}><form id="modelo-form" onSubmit={salvar} className="space-y-4">
       <label className="block text-sm">Título<input required minLength={2} maxLength={180} value={titulo} onChange={e=>setTitulo(e.target.value)} className={campo}/></label>
       <label className="block text-sm">Procedimento<select className={campo} value={servicoId} onChange={e=>setServicoId(e.target.value)}><option value="">Todos os procedimentos</option>{servicos.map(s=><option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
