@@ -38,6 +38,7 @@ enum SituacaoCobranca {
 }
 
 model Usuario {
+  recuperacao RecuperacaoSenha?
   id           String             @id @default(cuid())
   nome         String
   email        String             @unique
@@ -51,6 +52,14 @@ model Usuario {
   profissional Profissional?
 
   @@map("usuarios")
+}
+
+model RecuperacaoSenha {
+  usuarioId String @id @map("usuario_id")
+  usuario Usuario @relation(fields:[usuarioId], references:[id], onDelete:Cascade)
+  tokenHash String @unique @map("token_hash")
+  expiraEm DateTime @map("expira_em")
+  @@map("recuperacoes_senha")
 }
 
 model SessaoUsuario {

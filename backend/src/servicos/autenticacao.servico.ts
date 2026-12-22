@@ -1,3 +1,4 @@
+import { recuperacoes } from '../repositorios/recuperacao.repositorio.js'
 import { repositorioSessaoUsuario } from '../repositorios/sessao-usuario.repositorio.js'
 import { repositorioUsuario } from '../repositorios/usuario.repositorio.js'
 import { repositorioRegistroAuditoria } from '../repositorios/registro-auditoria.repositorio.js'
@@ -39,6 +40,7 @@ export async function alterarSenha(requisicao: EntradaOperacao) {
     const dados = await emTransacao(async (transacao) => {
       const usuario = await repositorioUsuario(transacao).buscarUnico({ where: { id: usuarioId } })
       if (!usuario || !await verificarSenha(validacao.data.senhaAtual, usuario.senhaHash)) return null
+      await recuperacoes(transacao).revogar(usuarioId)
       await repositorioUsuario(transacao).atualizar({
         where: { id: usuarioId }, data: { senhaHash: await criarHashSenha(validacao.data.novaSenha) },
       })

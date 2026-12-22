@@ -120,3 +120,8 @@ Comunicação automática: 34 testes aprovados incluindo integração PostgreSQL
 
 ### Financeiro e planos — 14/12/2026
 Complementação financeiro/planos: migração aditiva 20261214185000 aplicada ao PostgreSQL isolado; build, TypeScript, UX lint, diff --check e suíte existente com 34 testes aprovados após última revisão. A criação dos novos cenários específicos foi bloqueada pela ferramenta; não há homologação ponta a ponta dos novos fluxos, nem revisão visual do PDF alterado. Backend local reiniciado, saúde HTTP 200, worker de renovação desativado.
+
+
+### Recuperação de senha em 22/12/2026
+
+PostgreSQL 17 temporário com todas as migrações aplicadas, 36 testes aprovados. Resend simulado, troca persistida, reutilização recusada e indisponibilidade sem chave verificada. TypeScript do frontend e compilação do backend passaram. Sem entrega real.

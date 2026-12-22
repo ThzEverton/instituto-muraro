@@ -64,3 +64,8 @@ Comunicação: validar API real e credenciais da ETH/provedor, confirmação pú
 
 ### Financeiro e planos — 14/12/2026
 Financeiro/planos: homologar novos fluxos no navegador e no PostgreSQL; confirmar política de renovação (somente mensalidades quitadas, dia de início do ciclo, valores anteriores, sem sobreposição), referências de consentimento, divisão de repasses entre profissionais se necessária, recorrência limitada a 24 meses, nota única por despesa, proteção de arquivos e ativação do worker somente após validação. Restam relatórios gerenciais contábeis, automações externas, usuários, agenda em lote e implantação.
+
+
+### Recuperação de senha em 22/12/2026
+
+Configurar RESEND_API_KEY e EMAIL_REMETENTE no servidor, definir ORIGEM_APLICACAO com HTTPS sem barra final e validar entrega e novo login com conta de teste. Manter credenciais fora do Git.

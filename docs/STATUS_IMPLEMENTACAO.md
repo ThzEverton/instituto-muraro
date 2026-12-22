@@ -155,3 +155,8 @@ Comunicação: ciclo de fila e envio condicionado ao adaptador, autorização po
 
 ### Financeiro e planos — 14/12/2026
 Financeiro e planos (complementação local): contas a pagar com vencimento e baixa manual, distinção entre cancelamento de conta em aberto e estorno de pagamento, séries mensais de 1–24 lançamentos, nota fiscal externa em PDF por despesa e indicadores de obrigações no resumo/PDF. Contratos podem compartilhar saldo de sessões entre até dois profissionais habilitados; renovação de mensalidades exige autorização registrada, preserva as condições contratadas e só cria novo ciclo quando quitado, ativo e sem sobreposição. Processamento periódico disponível por configuração, mantido desativado no ambiente local até homologação. Sem débito automático. Registros anteriores preservados.
+
+
+### Recuperação de senha em 22/12/2026
+
+Login com solicitação e redefinição por link de uso único (15 minutos). A troca revoga sessões. A entrega via Resend continua pendente.

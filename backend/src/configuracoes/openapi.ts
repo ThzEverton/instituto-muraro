@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { entradaAutenticacao, trocaSenha } from '../validacoes/autenticacao.validacao.js'
+import { entradaAutenticacao, solicitar, redefinir, trocaSenha } from '../validacoes/autenticacao.validacao.js'
 import { cadastroPaciente, edicaoPaciente, consultaPacientes } from '../validacoes/pacientes.validacao.js'
 import { cadastroProfissional, edicaoProfissional } from '../validacoes/profissionais.validacao.js'
 import { cadastroServico, edicaoServico } from '../validacoes/servicos.validacao.js'
@@ -98,6 +98,8 @@ const exemploModelo = { titulo: 'Formulário de exemplo', servicoId: idServico, 
 const exemploToken = '0'.repeat(64)
 
 registrar('GET','saude','Saúde da API','Verificar disponibilidade','Confere a conexão com o banco de dados.',publico,z.object({ situacao: z.literal('operacional') }),undefined,[503])
+registrar('POST','autenticacao/solicitar-senha','Autenticação','Solicitar recuperação','Resposta igual para contas existentes e desconhecidas.',publico,dados(z.object({recebido:booleano})),corpo(solicitar,{email:'usuario@example.test'}),[400,503],200)
+registrar('POST','autenticacao/redefinir-senha','Autenticação','Redefinir senha','Consome o link e encerra as sessões.',publico,dados(z.object({alterada:booleano})),corpo(redefinir,{token:'a'.repeat(64),novaSenha:'SENHA_FICTICIA'}),[400],200)
 registrar('POST','autenticacao/entrar','Autenticação','Iniciar sessão','Valida e-mail e senha e retorna token Bearer válido por oito horas. Limite de cinco tentativas por minuto.',publico,dados(z.object({ usuario: usuario.omit({email:true}).extend({perfil}), token, expiraEm: instante })),corpo(entradaAutenticacao,{email:'usuario@example.test',senha:'SENHA_FICTICIA'}),[400,401],200)
 registrar('GET','autenticacao/sessao','Autenticação','Consultar sessão','Identifica o usuário autenticado e seu perfil.',todos,dados(z.object({id,perfil})))
 registrar('POST','autenticacao/sair','Autenticação','Encerrar sessão','Revoga o token utilizado na requisição. Não exige corpo.',todos,dados(z.object({sessaoEncerrada:z.literal(true)})),undefined,[],200)

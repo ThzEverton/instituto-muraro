@@ -65,3 +65,8 @@ Comunicação: implementado motor automático, adaptador HTTPS configurável, re
 
 ### Financeiro e planos — 14/12/2026
 FF04 e FF05: implementados os complementos de compartilhamento de sessões, renovação autorizada, contas a pagar, recorrência mensal finita e notas externas. Validação funcional específica ainda pendente; relatórios contábeis permanecem fora desta etapa.
+
+
+### Recuperação de senha em 22/12/2026
+
+Acesso ao sistema — recuperação por e-mail em validação. A homologação depende de remetente autorizado e conta com endereço acessível.

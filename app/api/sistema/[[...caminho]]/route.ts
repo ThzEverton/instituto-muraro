@@ -18,7 +18,7 @@ function rotaPermitida(caminho: string, metodo: string): boolean {
   if (caminho === 'comunicacao/gerar' || /^comunicacao\/fila\/[^/]+\/preparar$/.test(caminho)) return metodo === 'POST'
   if (/^comunicacao\/(regras\/[^/]+|pacientes\/[^/]+\/autorizacao|fila\/[^/]+\/(enviada|cancelar))$/.test(caminho)) return metodo === 'PATCH'
   if (caminho === 'painel/resumo') return metodo === 'GET'
-  if (caminho === 'autenticacao/entrar') return metodo === 'POST'
+  if (['autenticacao/entrar','autenticacao/solicitar-senha','autenticacao/redefinir-senha'].includes(caminho)) return metodo === 'POST'
   if (caminho === 'autenticacao/alterar-senha') return metodo === 'POST'
   if (caminho === 'formularios/modelos' || caminho === 'formularios/links') return metodo === 'GET' || metodo === 'POST'
   if (/^formularios\/(modelos|links)\/[^/]+$/.test(caminho)) return metodo === 'PATCH'
@@ -61,7 +61,7 @@ async function encaminhar(requisicao: NextRequest, contexto: { params: Promise<{
   }
   const endereco = process.env.API_INTERNA_URL ?? 'http://127.0.0.1:3333'
   const token = requisicao.cookies.get('muraro_sessao')?.value
-  if (!token && caminho !== 'autenticacao/entrar' && caminho !== 'saude') {
+  if (!token && !['autenticacao/entrar','autenticacao/solicitar-senha','autenticacao/redefinir-senha'].includes(caminho) && caminho !== 'saude') {
     return NextResponse.json({ erro: 'Autenticação obrigatória' }, { status: 401 })
   }
   try {
