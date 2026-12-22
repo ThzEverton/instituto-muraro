@@ -1,5 +1,9 @@
 # Backlog priorizado
 
+## Editor de expediente — 22/12/2026
+
+Conferir salvamento de turnos com conflitos na agenda.
+
 ## Equipe clínica — 22/12/2026
 
 Conferir com a equipe a leitura de expedientes irregulares no celular.

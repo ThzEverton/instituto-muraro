@@ -1,5 +1,9 @@
 # Estado da implementação — 26/11/2026
 
+## Editor de expediente — 22/12/2026
+
+Editor semanal na prévia 3b98d75 com turnos por dia e atalho de almoço.
+
 ## Equipe clínica — 22/12/2026
 
 Prévia 810bd8f agrupa dias consecutivos com horários iguais e permite expandir outros horários.

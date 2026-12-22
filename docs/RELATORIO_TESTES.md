@@ -1,5 +1,9 @@
 # Relatório de testes
 
+## Editor de expediente — 22/12/2026
+
+Chrome 1440 e 375 px, sete dias, sem excesso horizontal. Inclusão e remoção de turno no sábado sem salvar. Dois turnos lado a lado no computador e empilhados no celular simulado. Tipagem e UX lint passaram.
+
 ## Equipe clínica — 22/12/2026
 
 Chrome na prévia mostrou os três expedientes em duas linhas. Simulação no navegador preservou folga na quarta e horário diferente na sexta. Tipagem e UX lint passaram.

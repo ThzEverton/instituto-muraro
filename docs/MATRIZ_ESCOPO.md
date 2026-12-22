@@ -1,5 +1,9 @@
 # Matriz do escopo contratado
 
+## Editor de expediente — 22/12/2026
+
+FB02 parcial. Inclusão e remoção de turnos agrupadas por dia.
+
 ## Equipe clínica — 22/12/2026
 
 FB02 parcial. Resumo de expedientes ajustado na listagem de profissionais.
