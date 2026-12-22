@@ -1,5 +1,9 @@
 # Matriz do escopo contratado
 
+## Equipe clínica — 22/12/2026
+
+FB02 parcial. Resumo de expedientes ajustado na listagem de profissionais.
+
 ## Pareamento temporário — 22/12/2026
 
 FS01 parcial. QR de conexão temporária disponível ao administrador. Disparos automáticos continuam desativados.

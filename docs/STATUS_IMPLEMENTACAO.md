@@ -1,5 +1,9 @@
 # Estado da implementação — 26/11/2026
 
+## Equipe clínica — 22/12/2026
+
+Prévia 810bd8f agrupa dias consecutivos com horários iguais e permite expandir outros horários.
+
 ## Pareamento temporário — 22/12/2026
 
 Prévia 8ac047f com MURARO_PAREAMENTO=temporario. Administrador inicia conexão isolada com Baileys. Arquivos temporários locais, sem garantia de continuidade. Usar número de teste e remover o aparelho no celular.

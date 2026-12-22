@@ -1,5 +1,9 @@
 # Backlog priorizado
 
+## Equipe clínica — 22/12/2026
+
+Conferir com a equipe a leitura de expedientes irregulares no celular.
+
 ## Pareamento temporário — 22/12/2026
 
 Validar leitura com telefone de teste, desconexão no celular e comportamento após suspensão. Envio não integrado ao pareamento.
