@@ -162,3 +162,5 @@ Financeiro e planos (complementação local): contas a pagar com vencimento e ba
 Login com solicitação e redefinição por link de uso único (15 minutos). A troca revoga sessões. A entrega via Resend continua pendente.
 
 Prévia de 22/12 — login administrativo e aviso sem configuração conferidos. Link inválido recusado em nova aba a 375 px. Ajuste para leitura do link na mesma aba aguarda nova verificação.
+
+Reteste na prévia — 9989a22 reconheceu o link na mesma aba e recusou o token inválido em 375 px. Os três perfis entraram na prévia durante a revisão. Entrega por e-mail ainda pendente.

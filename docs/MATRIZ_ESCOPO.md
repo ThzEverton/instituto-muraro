@@ -72,3 +72,5 @@ FF04 e FF05: implementados os complementos de compartilhamento de sessões, reno
 Acesso ao sistema — recuperação por e-mail em validação. A homologação depende de remetente autorizado e conta com endereço acessível.
 
 Prévia de 22/12 — login administrativo e aviso sem configuração conferidos. Link inválido recusado em nova aba a 375 px. Ajuste para leitura do link na mesma aba aguarda nova verificação.
+
+Reteste na prévia — 9989a22 reconheceu o link na mesma aba e recusou o token inválido em 375 px. Os três perfis entraram na prévia durante a revisão. Entrega por e-mail ainda pendente.
