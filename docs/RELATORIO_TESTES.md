@@ -1,5 +1,9 @@
 # Relatório de testes
 
+## Pareamento temporário — 22/12/2026
+
+Build e tipagem locais aprovados, 20 testes passaram e 14 de banco foram ignorados. Primeiro build remoto falhou por referência local de pdf-lib, corrigida no lock. Chrome na prévia exibiu o QR e retornou ao botão de conexão após cancelamento. Sem leitura pelo celular nem envio.
+
 ## Revisão de interface — 22/12/2026
 
 Comunicação no Chrome com administrador. Seis regras, uma aberta por vez, texto local preservado ao alternar e largura de 375 px sem excesso horizontal. Tipagem e UX lint aprovados. Sem salvar ou enviar.

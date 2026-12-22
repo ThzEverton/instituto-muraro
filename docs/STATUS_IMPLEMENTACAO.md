@@ -1,5 +1,9 @@
 # Estado da implementação — 26/11/2026
 
+## Pareamento temporário — 22/12/2026
+
+Prévia 8ac047f com MURARO_PAREAMENTO=temporario. Administrador inicia conexão isolada com Baileys. Arquivos temporários locais, sem garantia de continuidade. Usar número de teste e remover o aparelho no celular.
+
 ## Revisão de interface — 22/12/2026
 
 Prévia 5d37627 com seis regras recolhíveis, prazo e situação. Envio manual preservado.

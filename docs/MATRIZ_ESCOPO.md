@@ -1,5 +1,9 @@
 # Matriz do escopo contratado
 
+## Pareamento temporário — 22/12/2026
+
+FS01 parcial. QR de conexão temporária disponível ao administrador. Disparos automáticos continuam desativados.
+
 ## Revisão de interface — 22/12/2026
 
 FS01 parcial. Revisão da interface de regras publicada, sem ativação de integração externa.

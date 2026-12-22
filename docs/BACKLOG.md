@@ -1,5 +1,9 @@
 # Backlog priorizado
 
+## Pareamento temporário — 22/12/2026
+
+Validar leitura com telefone de teste, desconexão no celular e comportamento após suspensão. Envio não integrado ao pareamento.
+
 ## Revisão de interface — 22/12/2026
 
 Conferir com a equipe os prazos e textos exibidos na lista de regras.
